@@ -30,7 +30,7 @@
       <header class="hh-header">
         <div class="brand-stack">
           <h1 class="brand-main">AETHER-01</h1>
-          <div class="brand-sub">DOT-MATRIX REALM RADIO // 50 LIVE</div>
+          <div class="brand-sub">STEREO MUSIC HANDHELD // 50 LIVE</div>
         </div>
 
         <!-- Creative Integrated Hardware Slide Switch for Power / Live Audio -->
@@ -155,9 +155,9 @@
       </section>
 
       <!-- ================================================================
-           ZONE 3: FOLIO-01 RECESSED 6-BANK HORIZONTAL ROLLER + ODOMETER
+           ZONE 3: GAME BOY HORIZONTAL PLASTIC THUMBWHEEL BANK DIAL + ODOMETER
            ================================================================ -->
-      <section class="folio-roller-deck" aria-label="6-Realm Horizontal Rotary Bank Dial and Mechanical Odometer">
+      <section class="gb-wheel-deck" aria-label="6-Realm Horizontal Plastic Thumbwheel Selector and Station Counter">
         <div class="bank-roller-unit">
           <div class="roller-ticks-top" id="bank-roller-labels" aria-hidden="true">
             <span data-bank-idx="0" class="active">WTC</span>
@@ -167,31 +167,30 @@
             <span data-bank-idx="4">SNC</span>
             <span data-bank-idx="5">WLD</span>
           </div>
-          <div class="h-roller-pocket">
-            <span class="brass-cap" aria-hidden="true"></span>
-            <div class="h-roller-track" id="bank-roller" role="slider" tabindex="0"
-                 aria-label="6-Bank Horizontal Rotary Selector" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0">
-              <div class="h-roller-ticks" aria-hidden="true"></div>
-              <div class="h-roller-marker" id="bank-roller-marker"></div>
+          <div class="gb-wheel-pocket">
+            <div class="gb-wheel-track" id="bank-roller" role="slider" tabindex="0"
+                 aria-label="6-Bank Horizontal Plastic Thumbwheel" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0">
+              <div class="gb-wheel-ribs" id="bank-roller-ribs" aria-hidden="true"></div>
+              <div class="gb-wheel-sheen" aria-hidden="true"></div>
+              <div class="gb-wheel-marker" id="bank-roller-marker"></div>
             </div>
-            <span class="brass-cap" aria-hidden="true"></span>
           </div>
           <div class="roller-caption">
-            <span class="micro-silk">REALM BANK DIAL</span>
+            <span class="micro-silk">◄ BANK DIAL ►</span>
             <span class="micro-silk roller-active-bank" id="roller-bank-label">01–09 WATCH</span>
           </div>
         </div>
 
-        <!-- FOLIO-01 4-Digit Mechanical Rolling Drum Odometer (Shows Sleep Countdown or Station #) -->
+        <!-- Compact 4-Digit Mechanical Counter (Shows Station # or Sleep Countdown) -->
         <div class="odo-unit">
-          <div class="odometer" id="timer-odometer" aria-label="Mechanical Odometer Readout">
+          <div class="odometer" id="timer-odometer" aria-label="Station and Sleep Counter Readout">
             <div class="odo-drum" id="odo-d1"><div class="odo-strip"></div></div>
             <div class="odo-drum" id="odo-d2"><div class="odo-strip"></div></div>
             <span class="odo-colon" id="odo-colon">:</span>
             <div class="odo-drum" id="odo-d3"><div class="odo-strip"></div></div>
             <div class="odo-drum" id="odo-d4"><div class="odo-strip"></div></div>
           </div>
-          <span class="micro-silk" id="odo-caption">STN // SLEEP</span>
+          <span class="micro-silk" id="odo-caption">CH // SLEEP</span>
         </div>
       </section>
 

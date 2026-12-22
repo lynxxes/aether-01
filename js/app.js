@@ -301,8 +301,9 @@ const dom = {
   sysToast: $('sys-toast'),
   sysHintBar: $('sys-hint-bar'),
 
-  // FOLIO-01 Horizontal 6-Bank Roller & Odometer
+  // Game Boy Horizontal 6-Bank Plastic Thumbwheel & Counter
   bankRoller: $('bank-roller'),
+  bankRollerRibs: $('bank-roller-ribs'),
   bankRollerMarker: $('bank-roller-marker'),
   bankRollerLabels: Array.from(document.querySelectorAll('#bank-roller-labels span')),
   rollerBankLabel: $('roller-bank-label'),
@@ -323,6 +324,14 @@ const dom = {
   btnSys: $('btn-sys'),
   btnTimer: $('btn-timer')
 };
+
+function haptic(ms = 8) {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(ms);
+    }
+  } catch (_) {}
+}
 
 // ============================================================================
 // MECHANICAL 4-DIGIT DRUM ODOMETER (SLEEP TIMER OR LIVE STATION COUNTER)
@@ -363,13 +372,13 @@ function renderOdometer() {
     dom.odoCaption.textContent = 'SLEEP TIMER';
     dom.btnTimer.classList.add('active');
   } else {
-    // When Sleep Timer is OFF, display live Station # (0001..0050) like FOLIO-01!
+    // When Sleep Timer is OFF, display live Channel # (0001..0050)
     const num = currentStation().num;
     digits = [0, 0, Math.floor(num / 10), num % 10];
     dom.lcdSleep.textContent = 'SLP: OFF';
     dom.odoColon.classList.add('dim');
     dom.odometer.classList.remove('running');
-    dom.odoCaption.textContent = 'STN // SLEEP';
+    dom.odoCaption.textContent = 'CH // SLEEP';
     dom.btnTimer.classList.remove('active');
   }
 
@@ -500,10 +509,13 @@ function renderStationUI() {
   // 50-station LCD frequency bar
   dom.lcdTunerCursor.style.left = `${norm * 100}%`;
 
-  // Horizontal 6-bank FOLIO-01 roller detent position (centers of 6 equal slots)
+  // Horizontal 6-bank Game Boy plastic thumbwheel detent position & rib rotation
   const detentPct = ((bankIdx + 0.5) / REALM_BANKS.length) * 100;
   dom.bankRoller.setAttribute('aria-valuenow', String(bankIdx));
   dom.bankRollerMarker.style.left = `${detentPct}%`;
+  if (dom.bankRollerRibs) {
+    dom.bankRollerRibs.style.backgroundPosition = `${bankIdx * 28}px 0`;
+  }
   dom.bankRollerLabels.forEach((sp, i) => sp.classList.toggle('active', i === bankIdx));
   dom.rollerBankLabel.textContent = `${bank.range.replace('STN ', '')} ${bank.short}`;
 
@@ -713,18 +725,26 @@ function toggleFavoriteCurrent() {
 function bindHardwareControls() {
   // 1. Top Hardware Power / Play Slide Switch
   dom.btnPlay.addEventListener('click', async () => {
+    haptic(12);
     audio.ensureContext();
     audio.playUiClick('ratchet');
     await audio.togglePlay();
     syncTransportUI();
   });
 
-  // 2. FOLIO-01 Horizontal 6-Bank Recessed Roller directly under LCD
-  const updateBankFromX = (clientX) => {
+  // 2. Game Boy Horizontal 6-Bank Plastic Thumbwheel directly under LCD
+  let wheelDragActive = false;
+  const updateBankFromX = (clientX, liveRoll = false) => {
     const rect = dom.bankRoller.getBoundingClientRect();
-    const norm = Math.max(0, Math.min(0.9999, (clientX - rect.left) / rect.width));
+    const relX = Math.max(0, Math.min(rect.width, clientX - rect.left));
+    const norm = Math.max(0, Math.min(0.9999, relX / rect.width));
+    if (liveRoll && dom.bankRollerRibs) {
+      dom.bankRollerRibs.style.transition = 'none';
+      dom.bankRollerRibs.style.backgroundPosition = `${Math.round(relX * 0.85)}px 0`;
+    }
     const bIdx = Math.floor(norm * REALM_BANKS.length);
     if (bIdx !== currentBankIndex()) {
+      haptic(8);
       if (uiMode !== 'live') setUiMode('live');
       jumpToBank(bIdx, true);
     }
@@ -732,15 +752,28 @@ function bindHardwareControls() {
 
   dom.bankRoller.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    wheelDragActive = true;
     dom.bankRoller.setPointerCapture(e.pointerId);
     audio.ensureContext();
-    updateBankFromX(e.clientX);
+    updateBankFromX(e.clientX, false);
   });
   dom.bankRoller.addEventListener('pointermove', (e) => {
-    if (dom.bankRoller.hasPointerCapture(e.pointerId)) updateBankFromX(e.clientX);
+    if (wheelDragActive && dom.bankRoller.hasPointerCapture(e.pointerId)) {
+      updateBankFromX(e.clientX, true);
+    }
   });
+  const endWheelDrag = () => {
+    wheelDragActive = false;
+    if (dom.bankRollerRibs) {
+      dom.bankRollerRibs.style.transition = '';
+      dom.bankRollerRibs.style.backgroundPosition = `${currentBankIndex() * 28}px 0`;
+    }
+  };
+  dom.bankRoller.addEventListener('pointerup', endWheelDrag);
+  dom.bankRoller.addEventListener('pointercancel', endWheelDrag);
   dom.bankRoller.addEventListener('wheel', (e) => {
     e.preventDefault();
+    haptic(7);
     if (uiMode !== 'live') setUiMode('live');
     jumpToBank(currentBankIndex() + (e.deltaY > 0 ? 1 : -1), true);
   }, { passive: false });
