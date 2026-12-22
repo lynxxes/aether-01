@@ -1,14 +1,14 @@
 <!DOCTYPE html>
-<html lang="en" data-chassis="obsidian" data-lcd="sage-lcd">
+<html lang="en" data-chassis="pocket-black" data-lcd="dmg-olive">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#18191c" id="meta-theme-color" />
-  <meta name="description" content="AETHER-01 — Game Boy & FOLIO-01 inspired handheld procedural station radio. 50 live UTC-synced worlds, 12 chassis themes, 12 LCD themes, 100% hardware-button navigated offline PWA." />
+  <meta name="theme-color" content="#17191d" id="meta-theme-color" />
+  <meta name="description" content="AETHER-01 — Retro handheld music console with 50 UTC-synced live procedural stations, 12 iconic console shells (including translucent editions), and 12 handheld LCD screen themes." />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="AETHER-01" />
-  <title>AETHER-01 // HANDHELD REALM SYNTH · 50 LIVE STATIONS</title>
+  <title>AETHER-01 // HANDHELD MUSIC CONSOLE · 50 LIVE STATIONS</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="./icons/icon-512.png" />
@@ -17,23 +17,32 @@
 </head>
 <body>
   <div class="desk-surface">
-    <main class="handheld" id="aether-chassis" role="application" aria-label="AETHER-01 Handheld Live Procedural Station Radio">
-      <!-- Corner Phillips Micro-Screws -->
+    <main class="handheld" id="aether-chassis" role="application" aria-label="AETHER-01 Handheld Live Procedural Music Console">
+      <!-- Translucent Shell Internal PCB & Molded Ribs Layer (visible on Atomic Purple & Glacier Clear) -->
+      <div class="shell-pcb-internals" aria-hidden="true"></div>
+      <!-- Injection-Molded Pebble-Grain ABS Texture Overlay -->
+      <div class="shell-grain-overlay" aria-hidden="true"></div>
+      <!-- Molded Handheld Forehead Seam Grooves -->
+      <div class="shell-forehead-grooves" aria-hidden="true"></div>
+
+      <!-- Subtle Molded Corner Micro-Screws -->
       <span class="screw screw-tl" aria-hidden="true"></span>
       <span class="screw screw-tr" aria-hidden="true"></span>
       <span class="screw screw-bl" aria-hidden="true"></span>
-      <span class="screw screw-br" aria-hidden="true"></span>
 
       <!-- ================================================================
-           ZONE 1: TOP HEADER + INTEGRATED HARDWARE POWER / PLAY SLIDE SWITCH
+           ZONE 1: TOP CONSOLE HEADER + INTEGRATED HARDWARE POWER SLIDE SWITCH
            ================================================================ -->
       <header class="hh-header">
         <div class="brand-stack">
-          <h1 class="brand-main">AETHER-01</h1>
+          <div class="brand-row">
+            <h1 class="brand-main">AETHER-01</h1>
+            <span class="brand-tm">TM</span>
+          </div>
           <div class="brand-sub">STEREO MUSIC HANDHELD // 50 LIVE</div>
         </div>
 
-        <!-- Creative Integrated Hardware Slide Switch for Power / Live Audio -->
+        <!-- Integrated Ridged Hardware Power / Live Audio Slide Switch -->
         <div class="pwr-switch-unit">
           <span class="sw-label" id="sw-lbl-off">OFF</span>
           <button type="button" class="hw-slide-switch" id="btn-play" role="switch" aria-checked="false" aria-label="Power and Live Playback Slide Switch">
@@ -50,11 +59,11 @@
       <div class="chassis-seam" aria-hidden="true"></div>
 
       <!-- ================================================================
-           ZONE 2: LARGE GAME BOY BOX SCREEN HOUSING (100% NON-TOUCH)
+           ZONE 2: COMPACT HANDHELD BOX DOT-MATRIX LCD (100% NON-TOUCH)
            ================================================================ -->
       <section class="gb-screen-housing" aria-label="Non-Touch Dot-Matrix LCD Screen">
         <div class="gb-lens">
-          <!-- Classic Game Boy Dual Accent Top Stripe -->
+          <!-- Classic Handheld Dual Accent Top Lens Stripe -->
           <div class="lens-top-bar" aria-hidden="true">
             <span class="lens-stripes"></span>
             <span class="lens-title">DOT MATRIX WITH STEREO SYNTH</span>
@@ -62,7 +71,7 @@
           </div>
 
           <div class="lens-body">
-            <!-- Iconic Game Boy Left-Bezel Glowing ON AIR Jewel LED -->
+            <!-- Iconic Left-Bezel Glowing ON AIR Power LED -->
             <div class="bezel-led-col" aria-hidden="true">
               <span class="led-jewel" id="led-pwr"></span>
               <span class="bezel-led-txt">AIR</span>
@@ -94,9 +103,9 @@
 
                 <!-- Pixel-Art Realm Emblem + Live Oscilloscope Canvas -->
                 <div class="lcd-visual-box">
-                  <canvas id="lcd-pixel-art" class="lcd-pixel-art" width="60" height="60" aria-hidden="true"></canvas>
+                  <canvas id="lcd-pixel-art" class="lcd-pixel-art" width="52" height="52" aria-hidden="true"></canvas>
                   <div class="lcd-scope-col">
-                    <canvas id="lcd-scope" class="lcd-scope" width="180" height="44" aria-hidden="true"></canvas>
+                    <canvas id="lcd-scope" class="lcd-scope" width="180" height="36" aria-hidden="true"></canvas>
                     <div class="lcd-style-row">
                       <span class="lcd-style-badge" id="lcd-style-badge">PADS · D MIN</span>
                       <span class="lcd-sleep-mini" id="lcd-sleep">SLP: OFF</span>
@@ -117,7 +126,7 @@
                 <!-- UTC Sync & Hardware Button Legend -->
                 <div class="lcd-meta-row">
                   <span id="lcd-sync-status">SYNC: 00:00:00Z · B0</span>
-                  <span id="lcd-combo-mini">OBSIDIAN · SAGE</span>
+                  <span id="lcd-combo-mini">ONYX POCKET · DMG OLIVE</span>
                 </div>
                 <div class="lcd-hint-bar">
                   <span>◄►:STN</span>
@@ -155,7 +164,7 @@
       </section>
 
       <!-- ================================================================
-           ZONE 3: GAME BOY HORIZONTAL PLASTIC THUMBWHEEL BANK DIAL + ODOMETER
+           ZONE 3: HORIZONTAL MOLDED PLASTIC BANK THUMBWHEEL + COUNTER
            ================================================================ -->
       <section class="gb-wheel-deck" aria-label="6-Realm Horizontal Plastic Thumbwheel Selector and Station Counter">
         <div class="bank-roller-unit">
@@ -194,14 +203,17 @@
         </div>
       </section>
 
-      <div class="chassis-seam" aria-hidden="true"></div>
-
       <!-- ================================================================
-           ZONE 4: LARGE CLASSIC GAME BOY CONTROLS (BIG D-PAD + BIG B & A)
+           ZONE 4: RAISED HANDHELD CONSOLE CONTROLS (D-PAD + WIDELY SPACED B & A)
+           No oval recessed tray — individual realistic molded shell sockets!
            ================================================================ -->
-      <section class="gb-primary-deck" aria-label="Game Boy Primary Navigation Controls">
-        <!-- Oversized Classic Molded Cross D-Pad -->
+      <section class="gb-primary-deck" aria-label="Handheld Primary Navigation Controls">
+        <!-- Classic Molded Cross D-Pad in Flush Shell Cutout -->
         <div class="dpad-zone">
+          <div class="dpad-shell-well" aria-hidden="true">
+            <span class="dpad-well-v"></span>
+            <span class="dpad-well-h"></span>
+          </div>
           <div class="dpad" role="group" aria-label="Directional Pad">
             <button type="button" class="dpad-arm dpad-up" id="btn-dpad-up" aria-label="D-Pad Up">▲</button>
             <button type="button" class="dpad-arm dpad-down" id="btn-dpad-down" aria-label="D-Pad Down">▼</button>
@@ -211,39 +223,49 @@
           </div>
         </div>
 
-        <!-- Oversized Classic Tilted B & A Tactile Round Buttons -->
+        <!-- Widely Spaced Classic Handheld B & A Buttons in Individual Molded Sockets -->
         <div class="ab-zone">
-          <div class="ab-cradle">
-            <div class="ab-col ab-b-col">
+          <div class="ab-col ab-b-col">
+            <div class="btn-socket">
               <button type="button" class="gb-round-btn" id="btn-gb-b" aria-label="B Button: Favorite or Back">B</button>
-              <span class="ab-label" id="lbl-gb-b">FAV ★</span>
             </div>
-            <div class="ab-col ab-a-col">
+            <span class="ab-stamp">B</span>
+            <span class="ab-label" id="lbl-gb-b">FAV ★</span>
+          </div>
+          <div class="ab-col ab-a-col">
+            <div class="btn-socket">
               <button type="button" class="gb-round-btn" id="btn-gb-a" aria-label="A Button: Random Station or Confirm">A</button>
-              <span class="ab-label" id="lbl-gb-a">RAND</span>
             </div>
+            <span class="ab-stamp">A</span>
+            <span class="ab-label" id="lbl-gb-a">RAND</span>
           </div>
         </div>
       </section>
 
       <!-- ================================================================
-           ZONE 5: GAME BOY ANGLED SELECT/START PILLS + DIAGONAL SPEAKER SLOTS
+           ZONE 5: ANGLED SELECT / START PILLS + BOTTOM-RIGHT CORNER SPEAKER
            ================================================================ -->
       <footer class="gb-bottom-deck">
         <div class="pill-pair">
           <div class="pill-unit">
-            <button type="button" class="gb-pill" id="btn-sys" aria-pressed="false" aria-label="Select: System Menu"></button>
+            <div class="pill-socket">
+              <button type="button" class="gb-pill" id="btn-sys" aria-pressed="false" aria-label="Select: System Menu"></button>
+            </div>
             <span class="pill-lbl">SELECT · SYS</span>
           </div>
           <div class="pill-unit">
-            <button type="button" class="gb-pill pill-sleep" id="btn-timer" aria-label="Start: Cycle Sleep Timer"></button>
+            <div class="pill-socket">
+              <button type="button" class="gb-pill pill-sleep" id="btn-timer" aria-label="Start: Cycle Sleep Timer"></button>
+            </div>
             <span class="pill-lbl">START · SLEEP</span>
           </div>
         </div>
 
-        <!-- Classic Game Boy 6 Diagonal Slotted Speaker Vents -->
-        <div class="gb-speaker-vents" aria-hidden="true">
-          <span></span><span></span><span></span><span></span><span></span><span></span>
+        <!-- Iconic Game Boy 6 Diagonal Slotted Speaker Grille Tucked in Bottom-Right Corner -->
+        <div class="gb-speaker-corner" aria-hidden="true">
+          <div class="gb-speaker-vents">
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+          </div>
         </div>
       </footer>
     </main>

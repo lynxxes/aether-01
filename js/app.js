@@ -204,8 +204,8 @@ const audio = new AetherStationEngine();
 // ============================================================================
 function createDefaultState() {
   return {
-    chassis: 'obsidian',
-    lcd: 'sage-lcd',
+    chassis: 'pocket-black',
+    lcd: 'dmg-olive',
     stationIndex: 0,
     warmthOffset: 0,
     quality: 'studio',
@@ -388,7 +388,6 @@ function renderOdometer() {
 }
 
 function cycleSleepTimer() {
-  audio.playUiClick('ratchet');
   timerStepIdx = (timerStepIdx + 1) % TIMER_STEPS.length;
   timerRemainingSec = TIMER_STEPS[timerStepIdx] * 60;
   if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
@@ -448,7 +447,6 @@ function cycleLcd(dir) {
 }
 
 function shuffleCombo() {
-  audio.playUiClick('ratchet');
   const ch = CHASSIS_THEMES[Math.floor(Math.random() * CHASSIS_THEMES.length)];
   const lc = LCD_THEMES[Math.floor(Math.random() * LCD_THEMES.length)];
   state.chassis = ch.id;
@@ -459,7 +457,7 @@ function shuffleCombo() {
 }
 
 // ============================================================================
-// STATION TUNING & HORIZONTAL 6-BANK ROLLER
+// STATION TUNING & HORIZONTAL 6-BANK PLASTIC THUMBWHEEL
 // ============================================================================
 function tuneToIndex(idx, playSound = true) {
   const len = STATIONS.length;
@@ -468,7 +466,7 @@ function tuneToIndex(idx, playSound = true) {
   state.stationIndex = next;
   const stn = currentStation();
 
-  if (playSound && changed) audio.playUiClick('ratchet');
+  if (playSound && changed) audio.playUiClick('wheel');
   audio.tuneStation(stn);
   renderStationUI();
   renderOdometer();
@@ -479,7 +477,7 @@ function tuneToIndex(idx, playSound = true) {
 function jumpToBank(bankIdx, playSound = true) {
   const clamped = ((bankIdx % REALM_BANKS.length) + REALM_BANKS.length) % REALM_BANKS.length;
   const bank = REALM_BANKS[clamped];
-  if (playSound) audio.playUiClick('ratchet');
+  if (playSound) audio.playUiClick('wheel');
   tuneToIndex(bank.start, false);
 }
 
@@ -665,7 +663,6 @@ function renderSysFavMenu() {
 }
 
 function handleSysAdjust(dir) {
-  audio.playUiClick('click');
   if (sysCursor === 0) { cycleChassis(dir); }
   else if (sysCursor === 1) { cycleLcd(dir); }
   else if (sysCursor === 2) {
@@ -691,7 +688,6 @@ function handleSysAdjust(dir) {
     setUiMode('sys-fav');
     return;
   } else if (sysCursor === 7) {
-    audio.playUiClick('ratchet');
     state = createDefaultState();
     audio.uiClicksEnabled = state.uiClicks;
     audio.setQuality(state.quality);
@@ -707,7 +703,6 @@ function handleSysAdjust(dir) {
 }
 
 function toggleFavoriteCurrent() {
-  audio.playUiClick('click');
   const stn = currentStation();
   const idx = state.favorites.indexOf(stn.num);
   if (idx >= 0) state.favorites.splice(idx, 1);
@@ -722,13 +717,53 @@ function toggleFavoriteCurrent() {
 // ============================================================================
 // PHYSICAL HARDWARE BUTTON & ROLLER BINDINGS
 // ============================================================================
-function bindHardwareControls() {
-  // 1. Top Hardware Power / Play Slide Switch
-  dom.btnPlay.addEventListener('click', async () => {
-    haptic(12);
+function bindTactileButton(el, soundType, hapticPattern = 10) {
+  if (!el) return;
+  let isDown = false;
+  el.addEventListener('pointerdown', () => {
+    isDown = true;
+    el.classList.add('pressed');
+    haptic(hapticPattern);
     audio.ensureContext();
-    audio.playUiClick('ratchet');
+    audio.playUiClick(soundType);
+  });
+  const onUp = () => {
+    if (!isDown) return;
+    isDown = false;
+    el.classList.remove('pressed');
+    audio.playUiClick('release');
+  };
+  el.addEventListener('pointerup', onUp);
+  el.addEventListener('pointercancel', () => {
+    isDown = false;
+    el.classList.remove('pressed');
+  });
+  el.addEventListener('pointerleave', () => {
+    if (isDown) {
+      isDown = false;
+      el.classList.remove('pressed');
+    }
+  });
+}
+
+function bindHardwareControls() {
+  // Attach zero-latency tactile mechanical press/release sound & haptics to every button
+  bindTactileButton(dom.btnDpadUp,    'dpad', 10);
+  bindTactileButton(dom.btnDpadDown,  'dpad', 10);
+  bindTactileButton(dom.btnDpadLeft,  'dpad', 10);
+  bindTactileButton(dom.btnDpadRight, 'dpad', 10);
+  bindTactileButton(dom.btnGbA,       'btnA', 14);
+  bindTactileButton(dom.btnGbB,       'btnB', 11);
+  bindTactileButton(dom.btnSys,       'pill', 9);
+  bindTactileButton(dom.btnTimer,     'pill', 9);
+
+  // 1. Top Hardware Power / Play Slide Switch (Heavy clack + subtle warm boot chime on ON!)
+  dom.btnPlay.addEventListener('click', async () => {
+    const turningOn = !audio.isPlaying;
+    haptic(turningOn ? [14, 24, 12] : 16);
+    audio.ensureContext();
     await audio.togglePlay();
+    audio.playUiClick(turningOn ? 'powerOn' : 'powerOff');
     syncTransportUI();
   });
 
@@ -744,7 +779,7 @@ function bindHardwareControls() {
     }
     const bIdx = Math.floor(norm * REALM_BANKS.length);
     if (bIdx !== currentBankIndex()) {
-      haptic(8);
+      haptic(9);
       if (uiMode !== 'live') setUiMode('live');
       jumpToBank(bIdx, true);
     }
@@ -773,22 +808,20 @@ function bindHardwareControls() {
   dom.bankRoller.addEventListener('pointercancel', endWheelDrag);
   dom.bankRoller.addEventListener('wheel', (e) => {
     e.preventDefault();
-    haptic(7);
+    haptic(8);
     if (uiMode !== 'live') setUiMode('live');
     jumpToBank(currentBankIndex() + (e.deltaY > 0 ? 1 : -1), true);
   }, { passive: false });
 
-  // 3. Oversized Classic Game Boy Cross D-Pad
+  // 3. Classic Game Boy Cross D-Pad (Sound/haptics fire on pointerdown above!)
   dom.btnDpadUp.addEventListener('click', () => {
     audio.ensureContext();
     if (uiMode === 'live') {
-      jumpToBank(currentBankIndex() - 1, true);
+      jumpToBank(currentBankIndex() - 1, false);
     } else if (uiMode === 'sys-main') {
-      audio.playUiClick('tick');
       sysCursor = (sysCursor - 1 + SYS_MAIN_COUNT) % SYS_MAIN_COUNT;
       renderSysMainMenu();
     } else if (uiMode === 'sys-fav' && state.favorites.length) {
-      audio.playUiClick('tick');
       favCursor = (favCursor - 1 + state.favorites.length) % state.favorites.length;
       renderSysFavMenu();
     }
@@ -797,13 +830,11 @@ function bindHardwareControls() {
   dom.btnDpadDown.addEventListener('click', () => {
     audio.ensureContext();
     if (uiMode === 'live') {
-      jumpToBank(currentBankIndex() + 1, true);
+      jumpToBank(currentBankIndex() + 1, false);
     } else if (uiMode === 'sys-main') {
-      audio.playUiClick('tick');
       sysCursor = (sysCursor + 1) % SYS_MAIN_COUNT;
       renderSysMainMenu();
     } else if (uiMode === 'sys-fav' && state.favorites.length) {
-      audio.playUiClick('tick');
       favCursor = (favCursor + 1) % state.favorites.length;
       renderSysFavMenu();
     }
@@ -812,11 +843,10 @@ function bindHardwareControls() {
   dom.btnDpadLeft.addEventListener('click', () => {
     audio.ensureContext();
     if (uiMode === 'live') {
-      tuneToIndex(state.stationIndex - 1, true);
+      tuneToIndex(state.stationIndex - 1, false);
     } else if (uiMode === 'sys-main') {
       handleSysAdjust(-1);
     } else if (uiMode === 'sys-fav') {
-      audio.playUiClick('click');
       setUiMode('sys-main');
     }
   });
@@ -824,25 +854,24 @@ function bindHardwareControls() {
   dom.btnDpadRight.addEventListener('click', () => {
     audio.ensureContext();
     if (uiMode === 'live') {
-      tuneToIndex(state.stationIndex + 1, true);
+      tuneToIndex(state.stationIndex + 1, false);
     } else if (uiMode === 'sys-main') {
       handleSysAdjust(1);
     }
   });
 
-  // 4. Oversized Classic Game Boy A & B Buttons
+  // 4. Widely Spaced Classic Handheld A & B Buttons
   dom.btnGbA.addEventListener('click', () => {
     audio.ensureContext();
     if (uiMode === 'live') {
       let rnd = Math.floor(Math.random() * STATIONS.length);
       if (rnd === state.stationIndex) rnd = (rnd + 1) % STATIONS.length;
-      tuneToIndex(rnd, true);
+      tuneToIndex(rnd, false);
     } else if (uiMode === 'sys-main') {
       handleSysAdjust(1);
     } else if (uiMode === 'sys-fav') {
       if (state.favorites.length) {
         const stnNum = state.favorites[favCursor];
-        audio.playUiClick('ratchet');
         tuneToIndex(stnNum - 1, false);
         setUiMode('live');
       } else {
@@ -856,10 +885,8 @@ function bindHardwareControls() {
     if (uiMode === 'live') {
       toggleFavoriteCurrent();
     } else if (uiMode === 'sys-fav') {
-      audio.playUiClick('click');
       setUiMode('sys-main');
     } else if (uiMode === 'sys-main') {
-      audio.playUiClick('click');
       setUiMode('live');
     }
   });
@@ -867,7 +894,6 @@ function bindHardwareControls() {
   // 5. Angled Game Boy SELECT (SYS) & START (SLEEP TIMER) Pills
   dom.btnSys.addEventListener('click', () => {
     audio.ensureContext();
-    audio.playUiClick('click');
     setUiMode(uiMode === 'live' ? 'sys-main' : 'live');
   });
 
@@ -878,14 +904,14 @@ function bindHardwareControls() {
 
   // Keyboard support mirroring hardware buttons
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowUp')    { e.preventDefault(); dom.btnDpadUp.click(); }
-    else if (e.key === 'ArrowDown')  { e.preventDefault(); dom.btnDpadDown.click(); }
-    else if (e.key === 'ArrowLeft')  { e.preventDefault(); dom.btnDpadLeft.click(); }
-    else if (e.key === 'ArrowRight') { e.preventDefault(); dom.btnDpadRight.click(); }
-    else if (e.key === 'Enter' || e.key.toLowerCase() === 'a') { e.preventDefault(); dom.btnGbA.click(); }
-    else if (e.key === 'Escape' || e.key.toLowerCase() === 'b') { e.preventDefault(); dom.btnGbB.click(); }
+    if (e.key === 'ArrowUp')    { e.preventDefault(); audio.playUiClick('dpad'); dom.btnDpadUp.click(); }
+    else if (e.key === 'ArrowDown')  { e.preventDefault(); audio.playUiClick('dpad'); dom.btnDpadDown.click(); }
+    else if (e.key === 'ArrowLeft')  { e.preventDefault(); audio.playUiClick('dpad'); dom.btnDpadLeft.click(); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); audio.playUiClick('dpad'); dom.btnDpadRight.click(); }
+    else if (e.key === 'Enter' || e.key.toLowerCase() === 'a') { e.preventDefault(); audio.playUiClick('btnA'); dom.btnGbA.click(); }
+    else if (e.key === 'Escape' || e.key.toLowerCase() === 'b') { e.preventDefault(); audio.playUiClick('btnB'); dom.btnGbB.click(); }
     else if (e.key === ' ') { e.preventDefault(); dom.btnPlay.click(); }
-    else if (e.key.toLowerCase() === 's') { e.preventDefault(); dom.btnSys.click(); }
+    else if (e.key.toLowerCase() === 's') { e.preventDefault(); audio.playUiClick('pill'); dom.btnSys.click(); }
   });
 }
 

@@ -1639,59 +1639,196 @@ export class AetherStationEngine {
   }
 
   // ==========================================================================
-  // TACTILE MECHANICAL UI CLICKS
+  // TACTILE MECHANICAL HANDHELD BUTTON & SWITCH SOUND ENGINE
+  // Each physical control has its own authentic ABS/silicone microswitch profile
   // ==========================================================================
   playUiClick(type = 'click') {
     if (!this.uiClicksEnabled) return;
     const ctx = this.ensureContext();
-    if (!ctx || ctx.state === 'suspended') return;
+    if (!ctx) return;
+    if (ctx.state === 'suspended') {
+      ctx.resume().then(() => this._synthUiSound(type)).catch(() => {});
+      return;
+    }
+    this._synthUiSound(type);
+  }
+
+  _synthUiSound(type) {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running') return;
     const now = ctx.currentTime;
 
+    // 1. Subtle micro-spring button release return tick
+    if (type === 'release') {
+      const src = ctx.createBufferSource();
+      src.buffer = this.buffers.impulse;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass'; bp.frequency.value = 3400; bp.Q.value = 2.4;
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.085, now);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + 0.0055);
+      src.connect(bp); bp.connect(env); env.connect(this.uiGain);
+      src.start(now); src.stop(now + 0.008);
+      return;
+    }
+
+    // 2. Crisp molded plastic thumbwheel gear detent (Game Boy volume wheel tooth)
+    if (type === 'wheel' || type === 'ratchet') {
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(2800, now);
+      osc.frequency.exponentialRampToValueAtTime(720, now + 0.011);
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.30, now);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + 0.013);
+      osc.connect(env); env.connect(this.uiGain);
+      osc.start(now); osc.stop(now + 0.016);
+
+      const snap = ctx.createBufferSource();
+      snap.buffer = this.buffers.impulse;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass'; bp.frequency.value = 1750; bp.Q.value = 2.2;
+      const sEnv = ctx.createGain();
+      sEnv.gain.setValueAtTime(0.20, now);
+      sEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.007);
+      snap.connect(bp); bp.connect(sEnv); sEnv.connect(this.uiGain);
+      snap.start(now); snap.stop(now + 0.01);
+      return;
+    }
+
+    // 3. Soft menu cursor tick
     if (type === 'tick') {
       const src = ctx.createBufferSource();
       src.buffer = this.buffers.impulse;
       const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass'; bp.frequency.value = 1500; bp.Q.value = 2.6;
+      bp.type = 'bandpass'; bp.frequency.value = 1850; bp.Q.value = 2.5;
       const env = ctx.createGain();
-      env.gain.setValueAtTime(0.22, now);
-      env.gain.exponentialRampToValueAtTime(0.0001, now + 0.007);
+      env.gain.setValueAtTime(0.24, now);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + 0.0075);
       src.connect(bp); bp.connect(env); env.connect(this.uiGain);
       src.start(now); src.stop(now + 0.01);
       return;
     }
 
-    if (type === 'ratchet') {
-      const osc = ctx.createOscillator();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(2600, now);
-      osc.frequency.exponentialRampToValueAtTime(680, now + 0.011);
-      const env = ctx.createGain();
-      env.gain.setValueAtTime(0.28, now);
-      env.gain.exponentialRampToValueAtTime(0.0001, now + 0.013);
-      osc.connect(env); env.connect(this.uiGain);
-      osc.start(now); osc.stop(now + 0.016);
+    // 4. Elastomeric rubber SELECT / START pill squish-click
+    if (type === 'pill') {
+      const body = ctx.createOscillator();
+      body.type = 'sine';
+      body.frequency.setValueAtTime(175, now);
+      body.frequency.exponentialRampToValueAtTime(68, now + 0.022);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = 620;
+      const bEnv = ctx.createGain();
+      bEnv.gain.setValueAtTime(0.34, now);
+      bEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.024);
+      body.connect(lp); lp.connect(bEnv); bEnv.connect(this.uiGain);
+      body.start(now); body.stop(now + 0.028);
+
+      const tap = ctx.createBufferSource();
+      tap.buffer = this.buffers.impulse;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass'; bp.frequency.value = 1150; bp.Q.value = 1.6;
+      const tEnv = ctx.createGain();
+      tEnv.gain.setValueAtTime(0.14, now);
+      tEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.008);
+      tap.connect(bp); bp.connect(tEnv); tEnv.connect(this.uiGain);
+      tap.start(now); tap.stop(now + 0.011);
       return;
     }
 
+    // 5. Game Boy Power Slide Switch ON (heavy clack + subtle warm 2-note startup harmonic!)
+    if (type === 'powerOn') {
+      const clack = ctx.createOscillator();
+      clack.type = 'triangle';
+      clack.frequency.setValueAtTime(420, now);
+      clack.frequency.exponentialRampToValueAtTime(110, now + 0.022);
+      const cEnv = ctx.createGain();
+      cEnv.gain.setValueAtTime(0.42, now);
+      cEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.026);
+      clack.connect(cEnv); cEnv.connect(this.uiGain);
+      clack.start(now); clack.stop(now + 0.03);
+
+      const snap = ctx.createBufferSource();
+      snap.buffer = this.buffers.impulse;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 1.8;
+      const sEnv = ctx.createGain();
+      sEnv.gain.setValueAtTime(0.32, now);
+      sEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.011);
+      snap.connect(bp); bp.connect(sEnv); sEnv.connect(this.uiGain);
+      snap.start(now); snap.stop(now + 0.014);
+
+      // Gentle nostalgic 2-note handheld boot chime (B5 -> E6, soft warm sine)
+      const notes = [
+        { freq: 987.77, t: now + 0.055, dur: 0.11, gain: 0.14 },
+        { freq: 1975.53, t: now + 0.135, dur: 0.28, gain: 0.12 }
+      ];
+      notes.forEach((n) => {
+        const o = ctx.createOscillator();
+        o.type = 'sine';
+        o.frequency.value = n.freq;
+        const e = ctx.createGain();
+        e.gain.setValueAtTime(0.0001, n.t);
+        e.gain.linearRampToValueAtTime(n.gain, n.t + 0.008);
+        e.gain.exponentialRampToValueAtTime(0.0001, n.t + n.dur);
+        o.connect(e); e.connect(this.uiGain);
+        o.start(n.t); o.stop(n.t + n.dur + 0.02);
+      });
+      return;
+    }
+
+    // 6. Game Boy Power Slide Switch OFF (heavy mechanical slide-down clack)
+    if (type === 'powerOff') {
+      const clack = ctx.createOscillator();
+      clack.type = 'triangle';
+      clack.frequency.setValueAtTime(280, now);
+      clack.frequency.exponentialRampToValueAtTime(68, now + 0.024);
+      const cEnv = ctx.createGain();
+      cEnv.gain.setValueAtTime(0.42, now);
+      cEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.028);
+      clack.connect(cEnv); cEnv.connect(this.uiGain);
+      clack.start(now); clack.stop(now + 0.032);
+
+      const snap = ctx.createBufferSource();
+      snap.buffer = this.buffers.impulse;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass'; bp.frequency.value = 1550; bp.Q.value = 1.6;
+      const sEnv = ctx.createGain();
+      sEnv.gain.setValueAtTime(0.28, now);
+      sEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.011);
+      snap.connect(bp); bp.connect(sEnv); sEnv.connect(this.uiGain);
+      snap.start(now); snap.stop(now + 0.014);
+      return;
+    }
+
+    // 7. Distinct convex A Button (snappy affirmative pop) vs B Button (deeper cushioned thump) vs D-Pad (silicone pivot thock)
+    const cfg = type === 'btnA'
+      ? { f0: 345, f1: 132, dur: 0.016, bpFreq: 2850, bodyGain: 0.36, snapGain: 0.28 }
+      : type === 'btnB'
+      ? { f0: 215, f1: 78,  dur: 0.018, bpFreq: 1750, bodyGain: 0.36, snapGain: 0.22 }
+      : type === 'dpad'
+      ? { f0: 235, f1: 86,  dur: 0.017, bpFreq: 2050, bodyGain: 0.35, snapGain: 0.24 }
+      : { f0: 255, f1: 94,  dur: 0.016, bpFreq: 2150, bodyGain: 0.32, snapGain: 0.22 };
+
     const body = ctx.createOscillator();
     body.type = 'sine';
-    body.frequency.setValueAtTime(250, now);
-    body.frequency.exponentialRampToValueAtTime(92, now + 0.016);
+    body.frequency.setValueAtTime(cfg.f0, now);
+    body.frequency.exponentialRampToValueAtTime(cfg.f1, now + cfg.dur);
     const bEnv = ctx.createGain();
-    bEnv.gain.setValueAtTime(0.32, now);
-    bEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.018);
+    bEnv.gain.setValueAtTime(cfg.bodyGain, now);
+    bEnv.gain.exponentialRampToValueAtTime(0.0001, now + cfg.dur + 0.003);
     body.connect(bEnv); bEnv.connect(this.uiGain);
-    body.start(now); body.stop(now + 0.022);
+    body.start(now); body.stop(now + cfg.dur + 0.008);
 
     const snap = ctx.createBufferSource();
     snap.buffer = this.buffers.impulse;
     const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass'; bp.frequency.value = 2100; bp.Q.value = 1.8;
+    bp.type = 'bandpass'; bp.frequency.value = cfg.bpFreq; bp.Q.value = 1.9;
     const sEnv = ctx.createGain();
-    sEnv.gain.setValueAtTime(0.22, now);
+    sEnv.gain.setValueAtTime(cfg.snapGain, now);
     sEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.009);
     snap.connect(bp); bp.connect(sEnv); sEnv.connect(this.uiGain);
-    snap.start(now); snap.stop(now + 0.012);
+    snap.start(now); snap.stop(now + 0.013);
   }
 
   getWaveformData(arr) {
