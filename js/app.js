@@ -1011,8 +1011,8 @@ function updateMediaSession() {
     const isHttp = location.protocol === 'http:' || location.protocol === 'https:';
     const artwork = isHttp
       ? [
-          { src: new URL('./icons/icon-192.png', location.href).href, sizes: '192x192', type: 'image/png' },
-          { src: new URL('./icons/icon-512.png', location.href).href, sizes: '512x512', type: 'image/png' }
+          { src: new URL('./icons/icon-192.png?v=2', location.href).href, sizes: '192x192', type: 'image/png' },
+          { src: new URL('./icons/icon-512.png?v=2', location.href).href, sizes: '512x512', type: 'image/png' }
         ]
       : (generateMediaArt() ? [{ src: generateMediaArt(), sizes: '256x256', type: 'image/png' }] : []);
     navigator.mediaSession.metadata = new MediaMetadata({

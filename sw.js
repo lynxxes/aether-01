@@ -2,23 +2,23 @@
 // AETHER-01 // OFFLINE-FIRST SERVICE WORKER
 // ============================================================================
 
-const CACHE_NAME = 'aether-01-cache-v20';
+const CACHE_NAME = 'aether-01-cache-v21';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './stats.html',
   './stats.css',
-  './manifest.json',
+  './manifest.json?v=2',
   './js/app.js',
   './js/audio-engine.js',
   './js/presets.js',
   './js/pixel-art.js',
   './js/telemetry.js',
   './js/stats.js',
-  './icons/apple-touch-icon.png',
-  './icons/icon-192.png',
-  './icons/icon-512.png'
+  './icons/apple-touch-icon.png?v=2',
+  './icons/icon-192.png?v=2',
+  './icons/icon-512.png?v=2'
 ];
 
 self.addEventListener('install', (event) => {
