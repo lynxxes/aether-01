@@ -933,6 +933,17 @@ function init() {
   bindHardwareControls();
   initMediaAndSw();
   startVisualLoops();
+
+  let resizeRaf = 0;
+  const onViewportChange = () => {
+    if (resizeRaf) cancelAnimationFrame(resizeRaf);
+    resizeRaf = requestAnimationFrame(() => {
+      renderOdometer();
+      drawPixelArt();
+    });
+  };
+  window.addEventListener('resize', onViewportChange, { passive: true });
+  window.addEventListener('orientationchange', onViewportChange, { passive: true });
 }
 
 init();

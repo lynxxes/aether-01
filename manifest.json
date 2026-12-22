@@ -1,11 +1,11 @@
 {
   "name": "AETHER-01 // Handheld Procedural Station Radio",
   "short_name": "AETHER-01",
-  "description": "Game Boy & FOLIO-01 inspired handheld procedural radio with 50 UTC-synced live ambient & music stations, 12 chassis themes, and 12 LCD themes. 100% Web Audio synthesized, zero loops, completely offline.",
+  "description": "Playdate & Game Boy inspired handheld 8-bit/16-bit procedural music console with 50 UTC-synced live stations, 15 console shells, and 15 handheld LCD themes. 100% Web Audio synthesized, zero loops, completely offline.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#18191c",
   "theme_color": "#18191c",
   "categories": ["music", "utilities", "lifestyle"],
