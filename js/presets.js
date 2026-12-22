@@ -110,7 +110,7 @@ export const STATIONS = [
   stn(4, 'watch', 'TIMBER LODGE',
     '16-BIT CEDAR CABIN · SOFT WINDOW RAIN, HEARTH & FINGERSTYLE',
     { fire: 0.44, rain: 0.28, wind: 0.16, chimes: 0.25 },
-    { style: 'gb-guitar', key: 'C', mode: 'maj', drift: 'SLOW', level: 0.64, drums: 'none' }, 68, 16),
+    { style: 'gb-guitar', key: 'C', mode: 'maj', drift: 'SLOW', level: 0.64, drums: 'gb-shaker' }, 68, 16),
 
   stn(5, 'watch', 'HIGHLAND OUTPOST',
     '16-BIT NORTHERN RIDGE · PINE WIND, MOUNTAIN HAWK & FANTASY HARP',
@@ -156,9 +156,9 @@ export const STATIONS = [
     { style: 'gb-lofi', key: 'C', mode: 'min', drift: 'MED', level: 0.68, drums: 'gb-boom' }, 66, 8),
 
   stn(13, 'city', 'SKYLINE OVERLOOK',
-    '16-BIT PENTHOUSE · HIGH WIND, CITY CHIME & DREAMY POLYSYNTH',
+    '16-BIT PENTHOUSE · HIGH WIND, CITY CHIME & CHILLHOP POLYSYNTH',
     { wind: 0.34, city: 0.38, neon: 0.42 },
-    { style: 'gb-synth', key: 'G', mode: 'maj', drift: 'MED', level: 0.62, drums: 'gb-brush' }, 68, 16),
+    { style: 'gb-synth', key: 'G', mode: 'maj', drift: 'MED', level: 0.62, drums: 'gb-chill' }, 68, 16),
 
   stn(14, 'city', 'TAPE DECK LOFT',
     '8-BIT BRICK STUDIO · KEYCAPS, VINYL CRACKLE & CHIP LO-FI BEATS',
@@ -257,9 +257,9 @@ export const STATIONS = [
     { style: 'gb-kalimba', key: 'G', mode: 'maj', drift: 'MED', level: 0.68, drums: 'gb-shaker' }, 78, 16),
 
   stn(32, 'study', 'DEEP WORK LAB',
-    '8-BIT FOCUS STUDIO · RETRO KEYCAPS, HUM & 8-BIT FOCUS SYNTH',
+    '8-BIT FOCUS STUDIO · RETRO KEYCAPS, HUM & 8-BIT CHILLHOP SYNTH',
     { wind: 0.30, ship: 0.20, typing: 0.54 },
-    { style: 'gb-synth', key: 'C', mode: 'maj', drift: 'MED', level: 0.60, drums: 'gb-brush' }, 68, 8),
+    { style: 'gb-synth', key: 'C', mode: 'maj', drift: 'MED', level: 0.60, drums: 'gb-chill' }, 68, 8),
 
   stn(33, 'study', 'PIXEL POMODORO',
     '8-BIT TERMINAL · KEYCAPS, CLOCK, ARCADE PING & 8-BIT STUDY',
@@ -267,9 +267,9 @@ export const STATIONS = [
     { style: 'chiptune', key: 'D', mode: 'maj', drift: 'SLOW', level: 0.64, drums: 'gb-chip' }, 76, 8),
 
   stn(34, 'study', 'MORNING ROASTERY',
-    '16-BIT SUNLIT CAFE · ESPRESSO STEAM, CUP CLINK & CAFE JAZZ',
+    '16-BIT SUNLIT CAFE · ESPRESSO STEAM, CUP CLINK & CAFE CHILLHOP',
     { city: 0.22, coffee: 0.62, vinyl: 0.20 },
-    { style: 'gb-jazz', key: 'G', mode: 'maj', drift: 'MED', level: 0.68, drums: 'gb-brush' }, 76, 16),
+    { style: 'gb-jazz', key: 'G', mode: 'maj', drift: 'MED', level: 0.68, drums: 'gb-chill' }, 76, 16),
 
   stn(35, 'study', 'QUIET SCRIPTORIUM',
     '16-BIT MONASTIC DESK · PURE CLOCK, PAGES & HEARTH (NO MUSIC)',
