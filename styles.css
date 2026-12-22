@@ -713,11 +713,12 @@ html,
 body {
   margin: 0;
   padding: 0;
+  position: fixed;
+  inset: 0;
   width: 100%;
-  height: 100dvh;
-  max-height: 100dvh;
+  height: 100%;
   overflow: hidden;
-  background: var(--body-mid);
+  background: var(--body-bot);
   color: var(--silk-main);
   font-family: "SF Mono", "JetBrains Mono", "Fira Code", "Roboto Mono", ui-monospace, Menlo, Consolas, monospace;
   font-size: 12px;
@@ -727,31 +728,35 @@ body {
 }
 
 .desk-surface {
+  position: fixed;
+  inset: 0;
   width: 100%;
-  height: 100dvh;
+  height: 100%;
   display: flex;
   align-items: stretch;
   justify-content: stretch;
-  background: var(--body-mid);
+  background: var(--body-bot);
 }
 
 /* ============================================================================
    FULL-SCREEN EDGE-TO-EDGE PLAYDATE × GAME BOY CONSOLE CHASSIS
+   Fills 100% of every viewport (Safari, iOS Home Screen PWA, iPad & Desktop)
    ============================================================================ */
 .handheld {
-  position: relative;
+  position: fixed;
+  inset: 0;
   width: 100%;
-  height: 100dvh;
+  height: 100%;
   max-width: none;
   display: flex;
   flex-direction: column;
-  justify-content: flex-start;
-  gap: clamp(9px, 1.4dvh, 14px);
-  padding-top: max(12px, env(safe-area-inset-top));
-  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  justify-content: space-between;
+  gap: clamp(8px, 1.5vh, 18px);
+  padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
   /* Edge-to-edge shell everywhere; gently centers control column on wide tablets/desktops */
-  padding-left: max(16px, env(safe-area-inset-left), calc((100% - 440px) / 2));
-  padding-right: max(16px, env(safe-area-inset-right), calc((100% - 440px) / 2));
+  padding-left: max(16px, env(safe-area-inset-left), calc((100% - 480px) / 2));
+  padding-right: max(16px, env(safe-area-inset-right), calc((100% - 480px) / 2));
   border-radius: 0;
   border: none;
   background:
@@ -781,8 +786,8 @@ body {
   z-index: 1;
   pointer-events: none;
   opacity: calc(var(--grain-opacity) * 1.45);
-  background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABABAMAAABYR2ztAAAAD1BMVEWAgID///////8AAAAAAAASx6iFAAAABXRSTlMAJkwsWGIzMJ8AAATOSURBVHjaHZTBtSUhCEShMQAQA9D2BQBiANqaf0xz/mzZUEXdAjROnprb8ygfVSDU1w+D02Zuvw1H8dGxsajYCE+KG3YpYwq7oyrU9JvOp+34ZhA6g/jUPpPHbtYacBmtbhrMFHV6qm5RjWwfdKMYoCGldKm8699c/KcPh5/LY7UfCczCEy0E7yA3jnoN4mwJgo0PAex4PiTzEvpb4FsftMGkLc0M1QFgHQ1fFzvFz37nddlaaabHT2hZsOE87acyAOg4/rZ/M+SLbkcv2wS0sHUSr9Fow5wPaZ0TNm3OgOcH006E16X0pFa4WzbFGLonin1vgxOjde+oZzjF8UD0K1e4ucNdCE3hHpqHVIPEBMSQIXtk2zuOQLr3TdAkKoTCWuxMAghnyL48DuBT+jIShitGDV8azyNuBl18LgBkFgnBhsUMsjwXsO+Y4ZHOn01mECWyIua9jMbwiTxdYMY5PTFw3BJcfOFiDexm3jtBBHdJGStwS28C0x+uNSwHPLQZOSljS0cElA+JjmYPqxaaGDHtTJkBZooO3yk0sH6VOPcUQDvwWcEziKEpA0mJBpdWB8T4Cy7G6F5/A8UAL0w+Yr2pODvps89XBzjPDTKZFgDTSsuT8JivB0OZ4o20FAVpkBHUiSxr2rkOuTcsTMgnwkNiL3TomFS4ApTliMoLTh6A5tJCBDcsfWPA19F/cX8Y+KL2xGSsOSQ/cFagquYwWsY/cCz6OvwB7QCzAeGL1CYFBDc0rrQbr3bKFRKpAvveNm4xlYOWl0KLnM6si6knGwXOQH8lY1rf/Am4zKfBEFJ/e3DPANte0vI84QyBZ+pZO21kpUdlTHhAzlY+7tIpoAV9LoPCdltkf9LWncnMR8aF7/TJMDs3Bhm5PPYA2Z5GYzD4U3SuzgnvpO4PpRZPAEc0Ld+a12wDtOECmwVFp7u1ACT5mWVoL0cPU9d5+A1d0Qs7DtAfe3ByrwDBwovbLhP5lIIyzgMWQpICXVOxFoiAkXcuInn2BgZLfb40kbxHpy9W2bG2UU8aYR2AN80KN3DrWmY9JtWZrx8pqicMfHuZ4R/Q1QgE0PKd7JDXnewlgJ9AG0UxRZjpkWvvJVoNLs9KP0Bu4L/YTV/JfMzsY8CyQe6SsgjWA7CsFYbuq7zOd/8MPgd9TWka1B/4a3vzj1g1uWp0Vg/DMb6SGb4QyiCApeuwm2P8F16nTDuCDmyRa3+H8qd/nWC4BDkrpkRUcQMXNSy87e9JLCbFPqMf2zvRKVbhqwkV109wcgY/f7tA5VelJMlU4EzmkmaxkZzRteADT/F7kirRWWDUeprF30xNdRoRBQ7EAmfnVRzWLlimU37sqk+qUZ/Jsnu1wNQI4PXtg+pcEm0/4YKr50XnWtgUh4icON1eq6e5IY/wqQBj+jZvkiEapg7V/7BPhqN1WzSBDoLK3wWjSE6d8Lh+leo5HdF7/hSrZSkIQ2s/z1ra2EVp+m5g6CRSUPxJ0LIkEHTD6muDpvN4AnEtB0CWw/S0fioAa0vx8wbe97OCD2bEWjqINJA5SsPuwhmeqVdNrPfpi0TBzFfqUhJYaNH4flczP44WbcRwMPuCl1nTnWKpGrbA4/e2X9MCDUIqCSJ+47kZi/ti7bNe9aBSB/4DMX75IiXXJSMAAAAASUVORK5CYII=");
-  background-size: 64px 64px;
+  background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACABAMAAAAxEHz4AAAAD1BMVEWAgID///////8AAAAAAAASx6iFAAAABXRSTlMAIEImTkP9H5IAABKKSURBVHjaHZnrscQgCIVBLADEAnRNARAsQGP6r+lO7u/M7vjAwzkfwBOxyAaiMx88waYHKfNojitPTAu2AYs0mqxXILkOSQj1StYcQdEuItuaG/QSco8A/zEZncY3HKT9Q27WGGSV3nSMbenSM8kCZQIa6h4HNqDNIOZZOTI6UWQjNqjIdZHdwS3foRkUxObqHfVn/gNcznSWZFBbq8vNEONovIvIq7BCbZyfxUn8skWQQspKK6LvidQgDOPVK86PbmKXJLmIMKteWoAa1wYUJPZDc92BSZkaYPX6wOoblC3hnOEG/nCZK26HDDLMB79QwnrKptbfhoTCAmS0dpsA6eACEKgNxA+0Cwwq9fDeQmvT+6y0TaB1IJdwmje2sNMCy76M0yJmAHd0pe0p63ScGjRxDV3ifMe8Jy15BZGJ3d80JHgdkIhjagyPgxjUCVa3N1uvHI7e8STMv7Qqqs2ltWtPZ5BZMCa1iMxNFHyKZ+AzI0MkV13QoEIn1ZZ99YACYZz7Gk9UW0x9X3J/Nfdd/i+tQviDnB2Xh9i9vt8+G4I9VKARXXHmTHnGRYYmiYFDgfxeWakRwgQDa25s/RxsSrChSRwqLAjkFINpcQK9CPjWaWL1HJQOgTj1iHegseNm084VBSb2zA/M8BwdxPegef3wTsbzvhNl7/wD+gGjQ5mACJb1wJ2UKK1pwysij0tCpUWGK6O4U6yTvA2jDTvxbIxLEMabccM5B5ZGDoAntwfThAHNztYqfbFSoZultzQXQwlkc9n+WznQnF+Ay9vRDq4NhauaVUK0W0aB5PQTltUoPDmZwr5xH1EdBsr6WFIE37va4aUCbNKSgWod/nM70HJ43mD6qsXFv+6e50a0lH4p1nrySDCe5HYI6USNIOweoyGkp+z+Y0wAwL8yHEMrQKWagIix/SJdIoCwxDxufDZIKgnAZDOZg6ZYE7RFQHsDSW1lCUWMSyWCEdyJCcFgt+jn3iuLKAE+N391s97kSevt1qiPCJqJDlK7+y2o7APIBjkAw+2onsO9DZDolSdno7IssGllVoqAb+GDxTiIkImgcj0CqQB4K5iHmPl1gQO8QaxKykr8NkTLyQ4+P4Jn/C45qSEqKMHyxalDmJCFetL1O+A9SAcunhaKtpOurrwhZSH1K4blFQcXB2zjCQRQ6wyOGK0mlJjW/fhIAptZdOD8IVDgbUsLcE0YC5lEVGb4klNBsBP2UOyTYo3ENmZGUpg6kGkAdLfguykSGwcqOC+gYGCXOUGTQq7dG8EgOLqExgFp75vmMQUvZBJZ49L2Uj4AbRY95ktmIVSQWKE9qD3fcUyGAKAAogTgmi+LuEElB/Eiv3Orn7L4Fuy4qBHgMKDC865PY/B7hRDEox4alx3f4ARvRScphpZaTjevCfHp2dEfaCnjxVFqu8yuqvRG9XPjk+iV1pxjkZrSUqRmWIIQ+AgloereMkQ25Q55lKx+tzWG0XOx66e9jJQh5zQM8gUXIHDaKLslI0jj3raAzhUvNkmdm8IASJfU30+exeWr98lLCSgmBEx7dVtL0ZOSNKi2BeD1q/Pk6IEcJ9kvRUTWE7Bc0xpZ0GOyPJEStyyA6DFEAstNusFyRSZ/iHtXsHUznQmcLZpD5JfAEXLPRhFVVktLV5dI5SCLPQzGV0JHsN2R7gIeyXTRY0Ho2/IquTQCadZ9RZkT3e5Q+0TD4x6QjTT2MufJfRUnYFokrD1PxGDDdxuqIPXvWA0WGDGBHmzi3OFt4IEwH5LvwWAwag1K8dWKGT5GNb4jLkEOSzPSbHxqIGuSjPAtGm0oaoFEcCI/YQBH3fB1IF/aTk34vz8ihvhf0KMPOeyfA4WT04m1WmalydCCIxncvsSq2/Pm5MVdwgL3PelgsszXLOBjZYjYuHsePMayajVu0pEUw5CqWqnEjGsIow4Bn4fluUdqi6EtiQVci14108/e417sRH2EJ52Ijk5AbnyK2HFFiDXAoqvxUHOyOARIO3Pn/OnrnHV20/YCjVMlcSNLVH9w3521fNbDCD6h/sRm1l96Gbjxg9IGqApCZCyZGieNCBECMpvwzj3X6McB+SciB3sz5dy/Jv5LcvPQYzdWfMHNqRa7vgftbLWCXV4PMHjrfuD5WfG4ya3+ZJk7ePZmYLT8u9fOQZHC+AessDaxVYBvobzMYiROzHyo6T0BmG4GzLcwbYT+3HnjlUnZwRnnxCvOv4SaMYXxQLe825KRCk9wtMEPUNxmO+t2YDtNzl4YYE6cneOBVotbM82CxgugU0h81+QC1lgBT3phhZlCS4Gr1JXhzFRUT6I2BX/ckYT0FfD2cM23pSCtXnrPCCtH0kQdgBIYn/OCnS5I/Gu1wddAqkmI0lzrjsbCb4TJhSd8sX0OZVbgpezsYrUaq3YQpbeJ37p/zawyc8w1KvLztMQV/Aa98GaFgwbG9F9ZqFkWXp25kZYA3U6XbwPI9pwTtjDacu+Q8g0dQtnANQI0tzZuziYY9pkDcGDxqPYzXgK4luYZ7yyDV83nq0UgsOoKlvmXQKwOPKC1mBFqVammeODLL7Ck5CaQVGWDAeAqBbknItQEyGs/zkx0Nx0UiFpbK89MVVued9yWXV6QntaXTr6XTYmqR1lNa4Cc+C1UYFtOqlatYZ8eS0HDfG3Gk5UCAK/b3drvJt5Ia/agywxyq3ENPVEmF2Z/b1WK5YZu1taMgBeaw35abHzLF0xMaP7us1ETQsLnGcCtKyHdzanyXV79FURZN4RBTeMrUnpM9qWyrjaX5dEryk4VTGQNcCVDLK5uXdnoqJlXrnDta91fOOTQotWTILiqXTcwmovAT7+kyXBXWF8kalMaZQbocD95psbTHMI60NzGA2ACRvAC1rBBUNqGs1AKnlUlfkl7fuHGK5yVo5nPSktjC08WEvLBke6Q0+L3qAINXtjhC6f6mgLR/s4PMn7izasZSqIS1FBCM8nvkq4tZrnFbzSINYOy5MYer48rbjtZlnANTp7/bYjUpe2KBzqwHtzpIH62V4IOfMow4fOh0OVrs3D/kmi/NO83/QIJhhJ1egaWRTxSG3SbmzhhFwL0+jOeP+CeZZLfkZdVKLR4JQV9tpfYS+vPSkB2S+E5PW96mIIAIaMHRNNJHlEwIGuWemoPu1Pwne9REWthVLIYqyq3oOHHfny7wudQwInLU5ZVhzGPZPWcdZqXugTv8flScdEHjXgZfmWDx3RvpQ78xnVzZsS9f3VtzFmD8teMByGVJCpQOiOXUN+nV2l88QWGBHd2YN3KBLueZFYdbzXHxAIqbJT1ay/nHZxiAA4sgROf4sDO8IN2IFWQ45Dv3Tlxw66huQJeopOC8z063SaIIOMWDCLlQ8Qz0kQtDrC9v7ex2b4v6plPV8OH1RkN04DXBD0tJij2W8H6QOnj4rpsMwAQlWNZu38hgfJN2TF/+uKDlEjkqxOlC46FkLEKgeZvp2h0f8QA+otaYYC1clOx4kxmlm2ddsXYTJ+rlQw3/uAkRLQRj0pVKDJuqOphjVjxBkwWIf9qVCg2KYd9WpQmWU3S+h13w6tJJlDxw64GdqAacw7pXJbbRNKyCpzl6KQkJRSzFaYZ8hCZFNNC6EGc8peRFFbtnw6fh9EqWtMdprv31p8AdX6RDG/NeJT3sk6A9focplZB+IRFBfLEOyiEVhboaRh9xhnJviRyZQaMVdIiYFgtaOY+GrRcCASu8xh0klxaoWxXBYKnkgNBulEyQ8UOeVaZwCc+cLTL4Gjs1AWcNfiCrBpVJB++S1kgGVv6gm3ydTvG84WcVvwSyGd/R0vzKUx6gbvd62uRX+w9mAZdGhbf+SunpOwoaPB8LvZG+oK937cicEkKq0EXoAiHunw9gsNc2GkbqeEqatZdCsgdkK16t2SHN9AanJ9K+wYByWGf/ZhVz9TE/edMmxMw/Ayh2/J54oobccFaTGj2qLgEKBCcRPzoHdhN4Wz/V29jmzCefn1X8sBP1o4McEDbl4IC4lyCOikRKPHD1uTNcGf6rTtBAqswpzy6BQ+GHAFuVySdl81VydGgtXn/0wVUyaletAc+H1r80cmfm5IPahwEpYmn4rvvr1a17ZvSTTXl9ML8XEjXAiFizyG6YFtEGQt+jHTP3rdykMwmND5oYE1yR1uA0OL6DWCHvPSk72X7fOpxzgpBxETPsv5E08RsMmDbJnkGLIYZSsBGiEoO/bbBN/g/ofPSaTboeu6OiEgOgf6DWK4dyadwL0NiZDassfAN+Kw6bsG1AR8uNzfMC4+M4Meg6mySkDvyOG4KfEc35ogvTi1YHYqxGOENrGIK5Qamduqjrfz7XArh2FCYMpzxRUzhF3IYTw+7FQiLIzdwdhDekSRtbVx1QkiLVFayFDiOb/KjE81020caczGyBbD8VyXHrM+Xcj67FV+D5mynqn4OAAu32ZquGbusczNskjrSYk4A2A6wkC3+Cdys0abD/W06LVqxE07FePPnCKN9iSSOjM8XwEe7DxhiwHBYfARw4vi+gAtmvQX3olVvCMbQzzESZPGV7oeRfxkKIHw8eJqAG5LVfeaSFQ0LdfjfymHIStqjVCjc/FP30uzry6BjvdCVH2lDKjE528zfNxekTbToFUpQv6YzDwqDKt1wGOysrNbe/QMzLYLN1mxpkJXF+IGZrx2hees4B6QGRSZB0r4/LYmdIJ5GHwgF8SiqcFruMC4RuzslHlj58oZb37cRP64Tae1c3yn09QUqjSpscaClH1aM1NMtxb/GY+zGaxxFRq6QwLnb4/ClFL5awSLnYt43NweIkJM/8hS3v+Zfs6kHgIp8fGQ5WJxfdZHWDPlDbb6w++cpi36Q7rWJXTov/D2tWYoPbgwsDi5BlrgTvD1HiBVbdoZL8dxIKcZv7QT3DfnDUcbGjy26qdw3EgsOQdTtG8HiC/M8Q1qWX5dVRMUDy+sEupJwQT5vLPEF2iVTkw/fbsSVAJhdillptOiLKR/AY4UZDGUoeIVb4/HCekiBi0FwlR2GfhCGd4N4jLLQAMr3CYC8fJKRr49nKmolM33ZhYqprPmj7JTbl1Uoz6dRgP5u0B8HodAC9XRkaUzWDe1nlBNDHlzaxSlo8VZjXbVNknBfj9PLmB/b0LaH6J0RaBmkmBkyL5wIA6N4/6D3hQ4bfuBDSQSEmyY6EAiG++tnnG00zqrJb/4UWUe0CBtTN3WUd00SfVSrfKDq1xjGN+9pdEyOlfmxfPwGB3UViW/k8vLQtBL7BbcRDMRkTee65wd7ZHZV332CZN1leP58HKRB3XgleEipCfcQmPdCjYXHQolX+Bnk32yMsmBljl5yLhBhxhW6N2A3iBH74NL5UmNovO0Ic7JlH8n5Ir7f4zLsj8cXrr82dzhubIxfM4bv/VEbnJvTR8D32Jfy8AtLYSzKQNJCfgvwjjO+KI93hvg4fW4k0Bh22oW9o5BVr1h436scReinxkUu6xNWW/oFU7X3N7FH/N4vfwGQNts0aHxN4EvKaA8EfNDdefepmHJQmIw+SQEiKZsfpddCuQJ8AI0BDOQd0XZb/Ljs5ek8OCbtS2/JIga3pBJkBdQK3D246S0ggMUH37lIWvzhWgH7weHqmjm6QUl9vilPhQ8fY5cdbMn1tPDQb9rnj4oa5lMQ9rTAcFPHDysw8fgGm4L0bOyevjHQksNso0ztGQSAYxD+vEeMffylEViALXPi2il5/cZZV3inL7Dk9K7VemomUzCXrpAscuEdo7GDamZr5l8QXVmfBfvWyiAIF2S2gAOo5eQIKD5v/E2Ah4kG2auEgpe2CeixLg5t1oQnnO9vp6QEjrgqPb8O+NtvfLq0YUmNjy+hdd2Hs68xpgZWIbrVYCjftEDeS85W/jHUhmFX0jHxM3PFIr/lCjDhWZ61dwP/lPjY7Zk7iMDnckrwoyQnKZzLfufKo10sC1JYVDPQKbHn8yvX3J8MYJ+2GlOVjcJ4UdloyFcKv/P0jZ3kVsmw8BxgXTBebQQ1UDt0Bwc76t99iwUCN+/1Fj5Wll32qa+MsA+PRbn3MT+HR0NknI6FDi9YPwipUzMyTKpR8/+DmGMB1j10mg5R2I092U35DvxYndOCm0p0Ld84p60MveUis3Q5kMQKJVfo0RynfTNdYdgv7rsY+2mvyWC2ysrs4Q2aUXb/kKW/oOGj16HkWeJLKrHh9W/yqqLh0YP2uVQKvM0H7tTwPjVscwbR5wCmBh+gbDq+gTnaN7BkujIQ9iYmCDXFOcSf8+HH8iRGjzxdtUxSmfCrswwdiqn9jyLh+Ifbqxvicw5cR3XU99fqV6n0/W0Pr1M/0DvoO+Mbj/DR2otwev4AEsWNmbpFJx4AAAAASUVORK5CYII=");
+  background-size: 128px 128px;
   background-repeat: repeat;
   transform: translateZ(0);
   -webkit-transform: translateZ(0);
@@ -951,8 +956,9 @@ body {
    Slim playful Playdate x Game Boy bezel — screen fills the whole window!
    ============================================================================ */
 .gb-screen-housing {
-  flex: 0 0 auto;
-  height: clamp(232px, 34dvh, 286px);
+  flex: 1.35 1 240px;
+  min-height: 204px;
+  max-height: clamp(270px, 41vh, 420px);
   display: flex;
   flex-direction: column;
 }
@@ -1507,11 +1513,11 @@ body {
    (Playdate x Game Boy rounded materiality — zero oval tray!)
    ============================================================================ */
 .gb-primary-deck {
-  flex: 0 0 auto;
+  flex: 1 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: clamp(14px, 2.6dvh, 26px) 6px clamp(4px, 1dvh, 10px) 8px;
+  padding: clamp(8px, 2vh, 24px) 6px clamp(4px, 1vh, 12px) 8px;
   gap: 10px;
 }
 
@@ -1731,14 +1737,14 @@ body {
    ZONE 5: RAISED CENTERED SELECT/START PILLS + BIGGER ROUNDED CORNER SPEAKER
    ============================================================================ */
 .gb-bottom-deck {
-  flex: 1 1 auto;
+  flex: 0.75 0 auto;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
   position: relative;
-  padding-top: clamp(14px, 3dvh, 32px);
-  padding-bottom: 10px;
-  min-height: 82px;
+  padding-top: clamp(6px, 1.4vh, 18px);
+  padding-bottom: clamp(6px, 1.2vh, 16px);
+  min-height: 76px;
 }
 
 .pill-pair {
@@ -1858,12 +1864,12 @@ body {
 @media (orientation: portrait) and (max-height: 700px) {
   .handheld {
     gap: 6px;
-    padding-top: max(8px, env(safe-area-inset-top));
-    padding-bottom: max(8px, env(safe-area-inset-bottom));
-    padding-left: max(12px, env(safe-area-inset-left), calc((100% - 440px) / 2));
-    padding-right: max(12px, env(safe-area-inset-right), calc((100% - 440px) / 2));
+    padding-top: calc(env(safe-area-inset-top, 0px) + 8px);
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+    padding-left: max(12px, env(safe-area-inset-left), calc((100% - 460px) / 2));
+    padding-right: max(12px, env(safe-area-inset-right), calc((100% - 460px) / 2));
   }
-  .gb-screen-housing { height: clamp(196px, 31.5dvh, 218px); }
+  .gb-screen-housing { flex: 1.25 1 196px; min-height: 175px; max-height: 36vh; }
   .gb-lens { padding: 5px; border-radius: 16px; }
   .lcd-screen { padding: 6px 8px 5px 8px; border-radius: 11px; }
   .lcd-pixel-art { width: 44px; height: 44px; flex-basis: 44px; }
@@ -1872,13 +1878,13 @@ body {
   .odometer { height: 28px; padding: 3px 4px; }
   .odo-drum { height: 18px; }
   .odo-digit { height: 18px; line-height: 18px; font-size: 11px; }
-  .gb-primary-deck { padding: 10px 6px 2px 6px; }
+  .gb-primary-deck { padding: 8px 6px 2px 6px; }
   .dpad { width: 106px; height: 106px; }
   .ab-zone { gap: 18px; }
   .gb-round-btn { width: 48px; height: 48px; }
   .ab-b-col { transform: translateY(12px); }
   .ab-a-col { transform: translateY(-12px); }
-  .gb-bottom-deck { padding-top: 8px; min-height: 62px; }
+  .gb-bottom-deck { padding-top: 6px; min-height: 60px; }
   .pill-pair { gap: 16px; }
   .gb-pill { width: 46px; height: 13px; }
   .speaker-grille-oval { gap: 6.5px; padding: 4px; }
@@ -1895,18 +1901,18 @@ body {
    ============================================================================ */
 @media (orientation: portrait) and (min-width: 680px) {
   .handheld {
-    gap: clamp(14px, 1.8dvh, 22px);
-    padding-top: max(22px, env(safe-area-inset-top));
-    padding-bottom: max(22px, env(safe-area-inset-bottom));
-    padding-left: max(32px, env(safe-area-inset-left), calc((100% - 620px) / 2));
-    padding-right: max(32px, env(safe-area-inset-right), calc((100% - 620px) / 2));
+    gap: clamp(14px, 1.8vh, 24px);
+    padding-top: calc(env(safe-area-inset-top, 0px) + 20px);
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
+    padding-left: max(28px, env(safe-area-inset-left), calc((100% - 680px) / 2));
+    padding-right: max(28px, env(safe-area-inset-right), calc((100% - 680px) / 2));
   }
   .brand-main { font-size: 22px; }
   .brand-sub { font-size: 9px; }
   .led-jewel { width: 11px; height: 11px; }
   .sw-label { font-size: 9.5px; }
   .hw-slide-switch { width: 74px; height: 30px; border-radius: 15px; }
-  .gb-screen-housing { height: clamp(320px, 38dvh, 430px); }
+  .gb-screen-housing { flex: 1.4 1 340px; min-height: 300px; max-height: 44vh; }
   .gb-lens { padding: 11px; border-radius: 26px; }
   .lcd-screen { padding: 14px 18px 12px 18px; border-radius: 17px; }
   .lcd-header-bar { font-size: 11px; padding-bottom: 4px; }
@@ -1932,7 +1938,7 @@ body {
   .odo-digit { height: 26px; line-height: 26px; font-size: 16px; }
   .odo-colon { font-size: 14px; }
   .micro-silk { font-size: 9.5px; }
-  .gb-primary-deck { padding: clamp(22px, 3dvh, 36px) 12px 10px 12px; }
+  .gb-primary-deck { padding: clamp(18px, 2.8vh, 36px) 12px 10px 12px; }
   .dpad { width: 164px; height: 164px; }
   .dpad-arm { font-size: 14px; }
   .ab-zone { gap: 40px; }
@@ -1942,7 +1948,7 @@ body {
   .ab-a-col { transform: translateY(-22px); }
   .ab-stamp { font-size: 17px; }
   .ab-label { font-size: 9.5px; }
-  .gb-bottom-deck { padding-top: clamp(24px, 3.6dvh, 44px); }
+  .gb-bottom-deck { padding-top: clamp(16px, 2.6vh, 36px); }
   .pill-pair { gap: 32px; }
   .gb-pill { width: 66px; height: 19px; border-radius: 12px; }
   .pill-lbl { font-size: 9px; }
@@ -1965,12 +1971,12 @@ body {
     grid-template-columns: minmax(150px, 22vw) minmax(300px, 1fr) minmax(150px, 22vw);
     grid-template-rows: auto minmax(0, 1fr) auto;
     column-gap: clamp(14px, 2.2vw, 32px);
-    row-gap: clamp(8px, 1.6dvh, 18px);
+    row-gap: clamp(8px, 1.6vh, 18px);
     align-items: center;
-    padding-top: max(12px, env(safe-area-inset-top));
-    padding-bottom: max(12px, env(safe-area-inset-bottom));
-    padding-left: max(18px, env(safe-area-inset-left), calc((100% - 1220px) / 2));
-    padding-right: max(18px, env(safe-area-inset-right), calc((100% - 1220px) / 2));
+    padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+    padding-left: max(18px, env(safe-area-inset-left));
+    padding-right: max(18px, env(safe-area-inset-right));
   }
 
   /* Promote D-Pad, A/B, SELECT/START & Speaker directly into the 3-column wide chassis */
@@ -1996,8 +2002,9 @@ body {
   .gb-screen-housing {
     grid-column: 2;
     grid-row: 2;
+    flex: none;
     height: 100%;
-    max-height: 540px;
+    max-height: none;
     min-height: 0;
     width: 100%;
     align-self: stretch;
@@ -2103,10 +2110,10 @@ body {
     grid-template-columns: minmax(130px, 168px) minmax(260px, 1fr) minmax(130px, 168px);
     column-gap: clamp(10px, 1.8vw, 18px);
     row-gap: 5px;
-    padding-top: max(6px, env(safe-area-inset-top));
-    padding-bottom: max(6px, env(safe-area-inset-bottom));
-    padding-left: max(12px, env(safe-area-inset-left));
-    padding-right: max(12px, env(safe-area-inset-right));
+    padding-top: calc(env(safe-area-inset-top, 0px) + 6px);
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6px);
+    padding-left: calc(env(safe-area-inset-left, 0px) + 12px);
+    padding-right: calc(env(safe-area-inset-right, 0px) + 12px);
   }
 
   .brand-stack { flex-direction: row; align-items: baseline; gap: 10px; }
@@ -2169,4 +2176,15 @@ body {
   .speaker-grille-oval span:nth-child(2),
   .speaker-grille-oval span:nth-child(4) { height: 32px; }
   .speaker-grille-oval span:nth-child(3) { height: 40px; }
+}
+
+/* ============================================================================
+   iOS / ANDROID HOME SCREEN STANDALONE PWA POLISH
+   Clears iOS Liquid Glass / Dynamic Island status-bar blur & stretches full-bleed
+   ============================================================================ */
+@media (display-mode: standalone) and (orientation: portrait) {
+  .handheld {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 20px);
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+  }
 }
