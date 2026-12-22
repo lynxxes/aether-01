@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark-studio">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#18191c" id="meta-theme-color" />
+  <meta name="description" content="AETHER-01 — Tactile hardware-inspired procedural white noise machine and generative ambient music console. 100% Web Audio synthesized, zero loops, offline PWA." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="AETHER-01" />
+  <title>AETHER-01 // AMBIENT SOUND &amp; GENERATIVE AUDIO CONSOLE</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="desk-surface">
+    <main class="chassis" id="aether-chassis" role="application" aria-label="AETHER-01 Ambient Sound and Generative Audio Console">
+      <!-- Corner Phillips Micro-Screws -->
+      <span class="screw screw-tl" aria-hidden="true"></span>
+      <span class="screw screw-tr" aria-hidden="true"></span>
+      <span class="screw screw-bl" aria-hidden="true"></span>
+      <span class="screw screw-br" aria-hidden="true"></span>
+
+      <!-- 1. TOP STATUS BAR -->
+      <header class="top-bar">
+        <div class="brand-block">
+          <h1 class="brand-title">AETHER-01 <span class="brand-sep">//</span> <span class="brand-sub">AMBIENT CONSOLE</span></h1>
+        </div>
+        <div class="top-controls">
+          <button type="button" class="hw-pill-btn" id="btn-sys" aria-haspopup="dialog" aria-controls="sys-drawer">
+            <span class="btn-label">SYS</span>
+          </button>
+          <div class="pwr-indicator" id="pwr-indicator" title="Audio Engine Power">
+            <span class="silk-label">PWR</span>
+            <span class="led led-pwr" id="led-pwr" aria-label="Power LED"></span>
+          </div>
+        </div>
+      </header>
+
+      <!-- 2. RECESSED DOT-MATRIX LCD READOUT -->
+      <section class="lcd-bezel" aria-label="Console Status Display">
+        <div class="lcd-screen" id="lcd-screen">
+          <div class="lcd-grid-overlay" aria-hidden="true"></div>
+          <div class="lcd-top-row">
+            <span class="lcd-patch" id="lcd-patch">01 NIGHT WATCH</span>
+            <span class="lcd-sleep-badge" id="lcd-sleep">SLP: OFF</span>
+          </div>
+          <div class="lcd-mid-row">
+            <canvas id="lcd-scope" class="lcd-scope" width="180" height="36" aria-label="Live audio waveform visualizer"></canvas>
+            <div class="lcd-metrics">
+              <div class="lcd-metric-line" id="lcd-key-bpm">KEY: D MAJ · 64 BPM</div>
+              <div class="lcd-metric-line" id="lcd-layers">LYR: 3 ACTV</div>
+            </div>
+          </div>
+          <div class="lcd-bottom-row">
+            <span class="lcd-status" id="lcd-engine-status">ENGINE: STANDBY / 48KHZ / ZERO-LOOP</span>
+            <span class="lcd-filter-readout" id="lcd-filter-hz">LPF 4.2K</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. NATURE & NOISE FADER BANK (4 CHANNELS) -->
+      <section class="module-bay fader-bay" aria-label="Ambient Layer Faders">
+        <div class="bay-header">
+          <span class="silk-label">CH 01–04 // NOISE &amp; FIELD MATRIX</span>
+          <span class="silk-label silk-dim" id="active-mix-tag">BANK A</span>
+        </div>
+
+        <div class="fader-bank" id="fader-bank">
+          <!-- Channel 1: NOISE -->
+          <div class="fader-strip" data-channel="noise">
+            <button type="button" class="mode-pill" id="mode-noise" data-channel="noise" title="Cycle Noise Type">
+              <span class="mode-pill-text" id="mode-text-noise">BROWN</span>
+            </button>
+            <div class="fader-well">
+              <div class="fader-scale" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+              </div>
+              <div class="fader-track" id="track-noise" role="slider" tabindex="0"
+                   aria-label="Noise Channel Level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="55" data-channel="noise">
+                <div class="fader-fill" id="fill-noise"></div>
+                <div class="fader-cap" id="cap-noise">
+                  <span class="cap-grip"></span>
+                  <span class="cap-tick"></span>
+                  <span class="cap-grip"></span>
+                </div>
+              </div>
+            </div>
+            <div class="strip-footer">
+              <button type="button" class="mute-pip-btn" id="mute-noise" data-channel="noise" aria-pressed="false" aria-label="Mute Noise Channel">
+                <span class="led led-mute" id="led-mute-noise"></span>
+              </button>
+              <span class="strip-label">NOISE</span>
+            </div>
+          </div>
+
+          <!-- Channel 2: RAIN -->
+          <div class="fader-strip" data-channel="rain">
+            <button type="button" class="mode-pill" id="mode-rain" data-channel="rain" title="Cycle Rain Mode">
+              <span class="mode-pill-text" id="mode-text-rain">DRIZZLE</span>
+            </button>
+            <div class="fader-well">
+              <div class="fader-scale" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+              </div>
+              <div class="fader-track" id="track-rain" role="slider" tabindex="0"
+                   aria-label="Rain Channel Level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="65" data-channel="rain">
+                <div class="fader-fill" id="fill-rain"></div>
+                <div class="fader-cap" id="cap-rain">
+                  <span class="cap-grip"></span>
+                  <span class="cap-tick"></span>
+                  <span class="cap-grip"></span>
+                </div>
+              </div>
+            </div>
+            <div class="strip-footer">
+              <button type="button" class="mute-pip-btn" id="mute-rain" data-channel="rain" aria-pressed="false" aria-label="Mute Rain Channel">
+                <span class="led led-mute" id="led-mute-rain"></span>
+              </button>
+              <span class="strip-label">RAIN</span>
+            </div>
+          </div>
+
+          <!-- Channel 3: NATURE -->
+          <div class="fader-strip" data-channel="nature">
+            <button type="button" class="mode-pill" id="mode-nature" data-channel="nature" title="Cycle Nature Mode">
+              <span class="mode-pill-text" id="mode-text-nature">FOREST</span>
+            </button>
+            <div class="fader-well">
+              <div class="fader-scale" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+              </div>
+              <div class="fader-track" id="track-nature" role="slider" tabindex="0"
+                   aria-label="Nature Channel Level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="30" data-channel="nature">
+                <div class="fader-fill" id="fill-nature"></div>
+                <div class="fader-cap" id="cap-nature">
+                  <span class="cap-grip"></span>
+                  <span class="cap-tick"></span>
+                  <span class="cap-grip"></span>
+                </div>
+              </div>
+            </div>
+            <div class="strip-footer">
+              <button type="button" class="mute-pip-btn" id="mute-nature" data-channel="nature" aria-pressed="false" aria-label="Mute Nature Channel">
+                <span class="led led-mute" id="led-mute-nature"></span>
+              </button>
+              <span class="strip-label">NATURE</span>
+            </div>
+          </div>
+
+          <!-- Channel 4: HEARTH -->
+          <div class="fader-strip" data-channel="hearth">
+            <button type="button" class="mode-pill" id="mode-hearth" data-channel="hearth" title="Cycle Hearth Mode">
+              <span class="mode-pill-text" id="mode-text-hearth">FIRE</span>
+            </button>
+            <div class="fader-well">
+              <div class="fader-scale" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+              </div>
+              <div class="fader-track" id="track-hearth" role="slider" tabindex="0"
+                   aria-label="Hearth Channel Level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="25" data-channel="hearth">
+                <div class="fader-fill" id="fill-hearth"></div>
+                <div class="fader-cap" id="cap-hearth">
+                  <span class="cap-grip"></span>
+                  <span class="cap-tick"></span>
+                  <span class="cap-grip"></span>
+                </div>
+              </div>
+            </div>
+            <div class="strip-footer">
+              <button type="button" class="mute-pip-btn" id="mute-hearth" data-channel="hearth" aria-pressed="false" aria-label="Mute Hearth Channel">
+                <span class="led led-mute" id="led-mute-hearth"></span>
+              </button>
+              <span class="strip-label">HEARTH</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. GENERATIVE MUSIC ENGINE MODULE -->
+      <section class="module-bay music-bay" aria-label="Generative Music Synthesizer">
+        <div class="music-top-row">
+          <button type="button" class="latch-toggle" id="btn-music-eng" aria-pressed="true">
+            <span class="led led-amber" id="led-music-eng"></span>
+            <span class="latch-text">MUSIC ENG</span>
+          </button>
+
+          <div class="music-param-pills">
+            <button type="button" class="hw-mini-btn" id="btn-music-key" title="Cycle Musical Key">
+              <span class="mini-k">KEY</span>
+              <span class="mini-v" id="val-music-key">D</span>
+            </button>
+            <button type="button" class="hw-mini-btn" id="btn-music-drift" title="Cycle Drift Speed">
+              <span class="mini-k">DRIFT</span>
+              <span class="mini-v" id="val-music-drift">SLOW</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 4 Tactile Bank Pads -->
+        <div class="bank-pads" role="radiogroup" aria-label="Generative Music Bank">
+          <button type="button" class="hw-pad active" id="pad-worship" data-bank="worship" role="radio" aria-checked="true">
+            <span class="led led-pad"></span>
+            <span class="pad-name">WORSHIP</span>
+          </button>
+          <button type="button" class="hw-pad" id="pad-lofi" data-bank="lofi" role="radio" aria-checked="false">
+            <span class="led led-pad"></span>
+            <span class="pad-name">LO-FI</span>
+          </button>
+          <button type="button" class="hw-pad" id="pad-pads" data-bank="pads" role="radio" aria-checked="false">
+            <span class="led led-pad"></span>
+            <span class="pad-name">PADS</span>
+          </button>
+          <button type="button" class="hw-pad" id="pad-piano" data-bank="piano" role="radio" aria-checked="false">
+            <span class="led led-pad"></span>
+            <span class="pad-name">PIANO</span>
+          </button>
+        </div>
+
+        <!-- Dedicated Horizontal Music Level Fader -->
+        <div class="music-level-row">
+          <span class="silk-label">MUS LVL</span>
+          <div class="h-fader-track" id="track-music" role="slider" tabindex="0"
+               aria-label="Generative Music Level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="55">
+            <div class="h-fader-fill" id="fill-music"></div>
+            <div class="h-fader-cap" id="cap-music">
+              <span class="h-cap-tick"></span>
+            </div>
+          </div>
+          <span class="silk-value" id="val-music-lvl">55%</span>
+        </div>
+      </section>
+
+      <!-- 5. BOTTOM MASTER TRANSPORT BAR -->
+      <section class="master-bar" aria-label="Master Transport, Filter, Presets, and Sleep Timer">
+        <!-- Play / Pause Latching Button -->
+        <div class="master-col col-play">
+          <button type="button" class="play-btn" id="btn-play" aria-pressed="false" aria-label="Play or Pause Audio Engine">
+            <span class="play-led" id="led-play"></span>
+            <span class="play-icon" id="play-icon" aria-hidden="true">▶</span>
+            <span class="play-label" id="play-label">PLAY</span>
+          </button>
+        </div>
+
+        <!-- Preset Cycle + Sleep Timer Stack -->
+        <div class="master-col col-mid">
+          <div class="preset-module">
+            <span class="silk-label">PRESET</span>
+            <div class="preset-rocker">
+              <button type="button" class="rocker-btn" id="btn-preset-prev" aria-label="Previous Preset">◄</button>
+              <span class="preset-idx" id="preset-idx">01</span>
+              <button type="button" class="rocker-btn" id="btn-preset-next" aria-label="Next Preset">►</button>
+            </div>
+          </div>
+
+          <div class="timer-module">
+            <button type="button" class="plunger-btn" id="btn-timer" aria-label="Cycle Sleep Timer Duration">
+              <span class="plunger-cap">TMR</span>
+            </button>
+            <div class="odometer" id="timer-odometer" aria-label="Sleep Timer Countdown">
+              <div class="odo-drum" id="odo-m1"><div class="odo-strip"></div></div>
+              <div class="odo-drum" id="odo-m2"><div class="odo-strip"></div></div>
+              <span class="odo-colon">:</span>
+              <div class="odo-drum" id="odo-s1"><div class="odo-strip"></div></div>
+              <div class="odo-drum" id="odo-s2"><div class="odo-strip"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Master Filter / Warmth Knurled Rotary Dial -->
+        <div class="master-col col-dial">
+          <div class="dial-assembly">
+            <div class="dial-ticks" aria-hidden="true"></div>
+            <div class="rotary-dial" id="master-filter-dial" role="slider" tabindex="0"
+                 aria-label="Master Filter Warmth Cutoff" aria-valuemin="0" aria-valuemax="100" aria-valuenow="72">
+              <div class="dial-knurl"></div>
+              <div class="dial-cap" id="dial-cap">
+                <span class="dial-pointer"></span>
+              </div>
+            </div>
+          </div>
+          <span class="silk-label">WARMTH / LPF</span>
+        </div>
+      </section>
+
+      <!-- SPEAKER GRILLE PERFORATIONS -->
+      <footer class="speaker-grille" aria-hidden="true">
+        <div class="grille-dots"></div>
+        <span class="chassis-serial">AETHER-01 // GENERATIVE ENGINE · ZERO-LOOP SYNTH</span>
+        <div class="grille-dots"></div>
+      </footer>
+
+      <!-- SYS DRAWER / MODAL -->
+      <div class="sys-backdrop" id="sys-backdrop" hidden>
+        <div class="sys-drawer" id="sys-drawer" role="dialog" aria-modal="true" aria-labelledby="sys-title">
+          <div class="sys-header">
+            <h2 id="sys-title" class="sys-title">SYS // HARDWARE CONFIG</h2>
+            <button type="button" class="hw-pill-btn" id="btn-sys-close" aria-label="Close System Drawer">ESC</button>
+          </div>
+
+          <div class="sys-body">
+            <!-- Chassis Theme Switcher -->
+            <div class="sys-group">
+              <label class="sys-label">CHASSIS FINISH</label>
+              <div class="sys-seg-control">
+                <button type="button" class="seg-btn active" id="theme-dark" data-theme-choice="dark-studio">
+                  <span class="led led-seg"></span> DARK STUDIO
+                </button>
+                <button type="button" class="seg-btn" id="theme-beige" data-theme-choice="archival-beige">
+                  <span class="led led-seg"></span> ARCHIVAL BEIGE
+                </button>
+              </div>
+            </div>
+
+            <!-- Audio Quality & Tactile Clicks -->
+            <div class="sys-row-2">
+              <div class="sys-group">
+                <label class="sys-label">DSP QUALITY</label>
+                <div class="sys-seg-control">
+                  <button type="button" class="seg-btn active" id="qual-studio" data-qual="studio">STUDIO 48K</button>
+                  <button type="button" class="seg-btn" id="qual-eco" data-qual="eco">ECO</button>
+                </div>
+              </div>
+              <div class="sys-group">
+                <label class="sys-label">TACTILE CLICKS</label>
+                <div class="sys-seg-control">
+                  <button type="button" class="seg-btn active" id="clicks-on" data-clicks="on">ON</button>
+                  <button type="button" class="seg-btn" id="clicks-off" data-clicks="off">OFF</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Custom User Mix Slot -->
+            <div class="sys-group">
+              <label class="sys-label">USER MEMORY &amp; PRESET I/O</label>
+              <div class="sys-action-row">
+                <input type="text" id="custom-mix-name" class="sys-input" maxlength="18" placeholder="CUSTOM MIX NAME..." aria-label="Custom Mix Name" />
+                <button type="button" class="hw-action-btn" id="btn-save-mix">SAVE</button>
+              </div>
+              <div class="sys-saved-list" id="sys-saved-list"></div>
+              <div class="sys-io-row">
+                <button type="button" class="hw-action-btn" id="btn-export-json">EXPORT JSON</button>
+                <button type="button" class="hw-action-btn" id="btn-import-json">IMPORT JSON</button>
+                <button type="button" class="hw-action-btn danger" id="btn-reset-defaults">RESET</button>
+              </div>
+              <textarea id="sys-io-area" class="sys-textarea" hidden placeholder="Paste preset JSON here and tap APPLY IMPORT..."></textarea>
+              <div class="sys-io-confirm" id="sys-io-confirm" hidden>
+                <button type="button" class="hw-action-btn" id="btn-apply-import">APPLY IMPORT</button>
+                <button type="button" class="hw-action-btn" id="btn-cancel-import">CANCEL</button>
+              </div>
+              <div class="sys-toast" id="sys-toast" role="status" aria-live="polite"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
