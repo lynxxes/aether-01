@@ -146,6 +146,16 @@ function generateReverbIR(ctx, duration = 4.2, decay = 3.1) {
   return ir;
 }
 
+// Synthesize authentic 8-bit Game Boy / NES pulse wave with custom duty cycle (0.125, 0.25)
+function createPulseWave(ctx, duty = 0.25, harmonics = 28) {
+  const real = new Float32Array(harmonics);
+  const imag = new Float32Array(harmonics);
+  for (let n = 1; n < harmonics; n++) {
+    imag[n] = (2 / (n * Math.PI)) * Math.sin(n * Math.PI * duty);
+  }
+  return ctx.createPeriodicWave(real, imag, { disableNormalization: false });
+}
+
 // ============================================================================
 // MAIN AUDIO ENGINE CLASS
 // ============================================================================
@@ -220,6 +230,8 @@ export class AetherAudioEngine {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     this.ctx = new AudioCtx({ latencyHint: 'playback' });
     this.buffers = generateNoiseBuffers(this.ctx);
+    this.pulse25 = createPulseWave(this.ctx, 0.25);
+    this.pulse125 = createPulseWave(this.ctx, 0.125);
 
     // Master chain
     this.ambientBus = this.ctx.createGain();
@@ -1261,6 +1273,7 @@ export class AetherAudioEngine {
     const bank = this.music.bank;
     const drift = this.music.drift;
     if (drift === 'STILL') return bank === 'lofi' ? 54 : 0; // beatless / drone
+    if (bank === 'chiptune') return drift === 'MED' ? 92 : 70;
     if (bank === 'lofi') return drift === 'MED' ? 74 : 62;
     if (bank === 'piano') return drift === 'MED' ? 72 : 56;
     if (bank === 'worship') return drift === 'MED' ? 68 : 54;
@@ -1301,15 +1314,19 @@ export class AetherAudioEngine {
       this.nextEventTime += dur;
     }
 
-    // Schedule subtle brushed Lo-Fi pulse independently when in LO-FI bank
-    if (this.music.bank === 'lofi' && this.music.drift !== 'STILL') {
+    // Schedule subtle brushed Lo-Fi or 8-bit chiptune pulse independently
+    if ((this.music.bank === 'lofi' || this.music.bank === 'chiptune') && this.music.drift !== 'STILL') {
       const bpm = this.getEstimatedBpm() || 66;
       const eighth = 60 / bpm / 2;
       while (this.nextBeatTime < now + lookahead) {
-        this._scheduleLofiBeat(this.nextBeatTime, this.beatStep);
-        // Gentle boom-bap swing on offbeats
-        const swing = (this.beatStep % 2 === 0) ? 1.07 : 0.93;
-        this.nextBeatTime += eighth * swing;
+        if (this.music.bank === 'lofi') {
+          this._scheduleLofiBeat(this.nextBeatTime, this.beatStep);
+          const swing = (this.beatStep % 2 === 0) ? 1.07 : 0.93;
+          this.nextBeatTime += eighth * swing;
+        } else {
+          this._scheduleChipBeat(this.nextBeatTime, this.beatStep);
+          this.nextBeatTime += eighth;
+        }
         this.beatStep = (this.beatStep + 1) % 8;
       }
     } else {
@@ -1322,6 +1339,22 @@ export class AetherAudioEngine {
     const drift = this.music.drift;
     const speedMul = drift === 'MED' ? 0.72 : drift === 'STILL' ? 1.45 : 1.0;
     const bank = this.music.bank;
+
+    if (bank === 'chiptune') {
+      // Nostalgic Game Boy / NES 8-bit chiptune progression (I - V - vi - IV)
+      const prog = [
+        [0, 4, 7, 12],  // I
+        [7, 11, 14, 19], // V
+        [9, 12, 16, 21], // vi
+        [5, 9, 12, 16]   // IV
+      ];
+      const chord = prog[this.chordStep % prog.length];
+      this.chordStep++;
+      const bpm = this.getEstimatedBpm() || 64;
+      const barDur = drift === 'STILL' ? 5.6 : (60 / bpm) * 4;
+      this._playChiptunePhrase(time, root, chord, barDur, drift);
+      return barDur;
+    }
 
     if (bank === 'worship') {
       // Slow IV - I - V - vi cathedral progression with octave shimmer swell
@@ -1627,6 +1660,130 @@ export class AetherAudioEngine {
     osc1.stop(time + dur + 0.1);
     osc2.stop(time + dur + 0.1);
     felt.stop(time + 0.025);
+  }
+
+  _playChiptunePhrase(time, root, intervals, barDur, drift) {
+    const ctx = this.ctx;
+    // Warm retro chip filter so 8-bit square/pulse waves feel lush & cozy
+    const chipBus = ctx.createBiquadFilter();
+    chipBus.type = 'lowpass';
+    chipBus.frequency.value = 3900;
+    chipBus.connect(this.musicBus);
+    chipBus.connect(this.delaySend);
+
+    // 1. NES Triangle Bassline (root -> fifth -> root)
+    const bassNotes = drift === 'STILL' ? [0] : [0, 0, 7, 0];
+    const bassStep = barDur / bassNotes.length;
+    bassNotes.forEach((off, idx) => {
+      const t = time + idx * bassStep;
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.value = midiToFreq(root - 12 + intervals[0] + off);
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, t);
+      env.gain.linearRampToValueAtTime(0.22, t + 0.012);
+      env.gain.setValueAtTime(0.19, t + bassStep * 0.72);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + bassStep * 0.96);
+      osc.connect(env);
+      env.connect(chipBus);
+      osc.start(t);
+      osc.stop(t + bassStep);
+    });
+
+    // 2. 25% Duty Pulse Chiptune Arpeggio / Lullaby Chord Bed
+    const arpSteps = drift === 'STILL' ? 4 : drift === 'SLOW' ? 8 : 16;
+    const stepDur = barDur / arpSteps;
+    for (let i = 0; i < arpSteps; i++) {
+      const t = time + i * stepDur;
+      const semi = intervals[i % intervals.length];
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(this.pulse25);
+      osc.frequency.value = midiToFreq(root + semi + (i % 8 >= 4 ? 12 : 0));
+
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = (i % 2 === 0 ? -0.32 : 0.32);
+
+      const env = ctx.createGain();
+      const peak = drift === 'STILL' ? 0.085 : 0.095;
+      const att = drift === 'STILL' ? 0.08 : 0.008;
+      env.gain.setValueAtTime(0.0001, t);
+      env.gain.linearRampToValueAtTime(peak, t + att);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + stepDur * (drift === 'STILL' ? 1.15 : 0.85));
+
+      osc.connect(pan);
+      pan.connect(env);
+      env.connect(chipBus);
+      if (drift === 'STILL') env.connect(this.reverbSend);
+      osc.start(t);
+      osc.stop(t + stepDur * 1.2 + 0.04);
+    }
+
+    // 3. Delicate 12.5% Duty Pulse Pentatonic Lead Melody (2-4 notes per bar)
+    const leadCount = drift === 'STILL' ? 2 : drift === 'SLOW' ? 3 : 4;
+    const leadStep = barDur / leadCount;
+    for (let i = 0; i < leadCount; i++) {
+      if (Math.random() < 0.28) continue;
+      const t = time + i * leadStep;
+      const deg = PENTATONIC[Math.floor(Math.random() * PENTATONIC.length)];
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(this.pulse125);
+      osc.frequency.value = midiToFreq(root + 24 + deg);
+
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, t);
+      env.gain.linearRampToValueAtTime(0.075, t + 0.01);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + leadStep * 0.78);
+
+      osc.connect(env);
+      env.connect(chipBus);
+      env.connect(this.reverbSend);
+      osc.start(t);
+      osc.stop(t + leadStep * 0.85);
+    }
+  }
+
+  _scheduleChipBeat(time, step) {
+    const ctx = this.ctx;
+    // Retro Game Boy / NES 8-bit pulse kick & crisp LFSR-style noise hats/snare
+    if (step === 0 || step === 4) {
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(160, time);
+      osc.frequency.exponentialRampToValueAtTime(48, time + 0.075);
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.18, time);
+      env.gain.exponentialRampToValueAtTime(0.0001, time + 0.09);
+      osc.connect(env);
+      env.connect(this.musicBus);
+      osc.start(time);
+      osc.stop(time + 0.1);
+    }
+    if (step === 2 || step === 6) {
+      const src = ctx.createBufferSource();
+      src.buffer = this.buffers.impulse;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 2600;
+      bp.Q.value = 0.9;
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.055, time);
+      env.gain.exponentialRampToValueAtTime(0.0001, time + 0.042);
+      src.connect(bp); bp.connect(env); env.connect(this.musicBus);
+      src.start(time);
+      src.stop(time + 0.048);
+    } else if (step % 2 === 1) {
+      const src = ctx.createBufferSource();
+      src.buffer = this.buffers.impulse;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 6400;
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.022, time);
+      env.gain.exponentialRampToValueAtTime(0.0001, time + 0.018);
+      src.connect(hp); hp.connect(env); env.connect(this.musicBus);
+      src.start(time);
+      src.stop(time + 0.022);
+    }
   }
 
   // ==========================================================================

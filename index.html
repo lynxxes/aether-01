@@ -1,14 +1,14 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark-studio">
+<html lang="en" data-chassis="obsidian" data-lcd="sage-lcd">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#18191c" id="meta-theme-color" />
-  <meta name="description" content="AETHER-01 — Tactile hardware-inspired procedural white noise machine and generative ambient music console. 100% Web Audio synthesized, zero loops, offline PWA." />
+  <meta name="description" content="AETHER-01 — Retro handheld procedural white noise machine and generative ambient music console. 12 chassis themes, 12 LCD themes, 15 procedural presets including 8-bit chiptune." />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="AETHER-01" />
-  <title>AETHER-01 // AMBIENT SOUND &amp; GENERATIVE AUDIO CONSOLE</title>
+  <title>AETHER-01 // HANDHELD AMBIENT &amp; GENERATIVE AUDIO CONSOLE</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
@@ -16,345 +16,380 @@
 </head>
 <body>
   <div class="desk-surface">
-    <main class="chassis" id="aether-chassis" role="application" aria-label="AETHER-01 Ambient Sound and Generative Audio Console">
+    <main class="handheld" id="aether-chassis" role="application" aria-label="AETHER-01 Handheld Ambient Sound and Generative Audio Console">
       <!-- Corner Phillips Micro-Screws -->
       <span class="screw screw-tl" aria-hidden="true"></span>
       <span class="screw screw-tr" aria-hidden="true"></span>
       <span class="screw screw-bl" aria-hidden="true"></span>
       <span class="screw screw-br" aria-hidden="true"></span>
 
-      <!-- 1. TOP STATUS BAR -->
-      <header class="top-bar">
-        <div class="brand-block">
-          <h1 class="brand-title">AETHER-01 <span class="brand-sep">//</span> <span class="brand-sub">AMBIENT CONSOLE</span></h1>
+      <!-- ================================================================
+           ZONE 1: TOP HANDHELD HEADER
+           ================================================================ -->
+      <header class="hh-header">
+        <div class="brand-stack">
+          <h1 class="brand-main">AETHER-01</h1>
+          <div class="brand-sub">AMBIENT // GENERATIVE SYNTH</div>
         </div>
-        <div class="top-controls">
-          <button type="button" class="hw-pill-btn" id="btn-sys" aria-haspopup="dialog" aria-controls="sys-drawer">
-            <span class="btn-label">SYS</span>
+
+        <div class="header-right">
+          <button type="button" class="sys-keycap" id="btn-sys" aria-pressed="false" aria-label="Toggle System Config Menu in LCD">
+            <span class="sys-dot"></span>
+            <span>SYS</span>
           </button>
-          <div class="pwr-indicator" id="pwr-indicator" title="Audio Engine Power">
-            <span class="silk-label">PWR</span>
-            <span class="led led-pwr" id="led-pwr" aria-label="Power LED"></span>
+          <div class="sig-bars" id="sig-bars" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <div class="pwr-jewel-wrap" title="Power Status">
+            <span class="led-jewel standby" id="led-pwr" aria-label="Power LED"></span>
+            <span class="micro-silk">PWR</span>
           </div>
         </div>
       </header>
 
-      <!-- 2. RECESSED DOT-MATRIX LCD READOUT -->
-      <section class="lcd-bezel" aria-label="Console Status Display">
-        <div class="lcd-screen" id="lcd-screen">
-          <div class="lcd-grid-overlay" aria-hidden="true"></div>
-          <div class="lcd-top-row">
-            <span class="lcd-patch" id="lcd-patch">01 NIGHT WATCH</span>
-            <span class="lcd-sleep-badge" id="lcd-sleep">SLP: OFF</span>
-          </div>
-          <div class="lcd-mid-row">
-            <canvas id="lcd-scope" class="lcd-scope" width="180" height="36" aria-label="Live audio waveform visualizer"></canvas>
-            <div class="lcd-metrics">
-              <div class="lcd-metric-line" id="lcd-key-bpm">KEY: D MAJ · 64 BPM</div>
-              <div class="lcd-metric-line" id="lcd-layers">LYR: 3 ACTV</div>
-            </div>
-          </div>
-          <div class="lcd-bottom-row">
-            <span class="lcd-status" id="lcd-engine-status">ENGINE: STANDBY / 48KHZ / ZERO-LOOP</span>
-            <span class="lcd-filter-readout" id="lcd-filter-hz">LPF 4.2K</span>
-          </div>
-        </div>
-      </section>
+      <div class="chassis-seam" aria-hidden="true"></div>
 
-      <!-- 3. NATURE & NOISE FADER BANK (4 CHANNELS) -->
-      <section class="module-bay fader-bay" aria-label="Ambient Layer Faders">
-        <div class="bay-header">
-          <span class="silk-label">CH 01–04 // NOISE &amp; FIELD MATRIX</span>
-          <span class="silk-label silk-dim" id="active-mix-tag">BANK A</span>
-        </div>
+      <!-- ================================================================
+           ZONE 2: PROMINENT RECESSED HANDHELD LCD SCREEN
+           (Live Telemetry Mode + In-LCD Hardware Config OS when SYS active)
+           ================================================================ -->
+      <section class="lcd-housing" aria-label="Handheld LCD Screen">
+        <div class="lcd-bezel">
+          <div class="lcd-screen" id="lcd-screen">
+            <div class="lcd-dot-grid" aria-hidden="true"></div>
+            <div class="lcd-glass-glare" aria-hidden="true"></div>
 
-        <div class="fader-bank" id="fader-bank">
-          <!-- Channel 1: NOISE -->
-          <div class="fader-strip" data-channel="noise">
-            <button type="button" class="mode-pill" id="mode-noise" data-channel="noise" title="Cycle Noise Type">
-              <span class="mode-pill-text" id="mode-text-noise">BROWN</span>
-            </button>
-            <div class="fader-well">
-              <div class="fader-scale" aria-hidden="true">
-                <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+            <!-- VIEW A: LIVE CONSOLE DISPLAY -->
+            <div class="lcd-view-live" id="lcd-view-live">
+              <div class="lcd-bar-top">
+                <span class="lcd-tag" id="lcd-preset-tag">PRESET 01/15</span>
+                <span class="lcd-tag" id="lcd-combo-tag">OBSIDIAN · SAGE</span>
+                <span class="lcd-tag lcd-tag-strong" id="lcd-sleep">SLP: OFF</span>
               </div>
-              <div class="fader-track" id="track-noise" role="slider" tabindex="0"
-                   aria-label="Noise Channel Level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="55" data-channel="noise">
-                <div class="fader-fill" id="fill-noise"></div>
-                <div class="fader-cap" id="cap-noise">
-                  <span class="cap-grip"></span>
-                  <span class="cap-tick"></span>
-                  <span class="cap-grip"></span>
+
+              <div class="lcd-hero-row">
+                <div class="lcd-patch-title" id="lcd-patch">01 NIGHT WATCH</div>
+                <div class="lcd-music-badge" id="lcd-key-bpm">PADS · D · 48</div>
+              </div>
+
+              <div class="lcd-scope-wrap">
+                <canvas id="lcd-scope" class="lcd-scope" width="280" height="44" aria-label="Live procedural oscilloscope"></canvas>
+              </div>
+
+              <div class="lcd-telemetry-row">
+                <div class="lcd-ch-readouts" id="lcd-ch-readouts">
+                  <span>N:<b id="tel-noise">34</b></span>
+                  <span>R:<b id="tel-rain">62</b></span>
+                  <span>F:<b id="tel-nature">24</b></span>
+                  <span>H:<b id="tel-hearth">--</b></span>
+                  <span>M:<b id="tel-music">48</b></span>
+                </div>
+                <span class="lcd-filter-chip" id="lcd-filter-hz">LPF 4.2K</span>
+              </div>
+
+              <div class="lcd-bar-bot">
+                <span id="lcd-engine-status">ENGINE: STANDBY / 48KHZ / ZERO-LOOP</span>
+                <span id="lcd-layers">LYR: 4</span>
+              </div>
+            </div>
+
+            <!-- VIEW B: IN-LCD HARDWARE SYS OS (Inspired by AA-2400) -->
+            <div class="lcd-view-sys" id="lcd-view-sys" hidden>
+              <div class="lcd-sys-tabs" role="tablist">
+                <button type="button" class="lcd-tab active" data-sys-tab="chassis" role="tab" aria-selected="true">CHASSIS</button>
+                <button type="button" class="lcd-tab" data-sys-tab="screen" role="tab" aria-selected="false">SCREEN</button>
+                <button type="button" class="lcd-tab" data-sys-tab="dsp" role="tab" aria-selected="false">DSP</button>
+                <button type="button" class="lcd-tab" data-sys-tab="mem" role="tab" aria-selected="false">MEM</button>
+                <button type="button" class="lcd-tab lcd-tab-exit" id="btn-sys-close" aria-label="Exit System Menu">EXIT</button>
+              </div>
+
+              <!-- TAB 1: 12 CHASSIS THEMES -->
+              <div class="lcd-sys-pane" id="sys-pane-chassis">
+                <div class="lcd-theme-grid" id="chassis-grid" aria-label="12 Chassis Themes"></div>
+              </div>
+
+              <!-- TAB 2: 12 LCD SCREEN THEMES -->
+              <div class="lcd-sys-pane" id="sys-pane-screen" hidden>
+                <div class="lcd-theme-grid" id="lcd-grid" aria-label="12 LCD Screen Themes"></div>
+              </div>
+
+              <!-- TAB 3: DSP & TACTILE SETTINGS -->
+              <div class="lcd-sys-pane" id="sys-pane-dsp" hidden>
+                <div class="lcd-menu-list">
+                  <button type="button" class="lcd-menu-row" id="row-dsp-quality">
+                    <span>DSP ENGINE QUALITY</span>
+                    <b id="val-dsp-quality">STUDIO 48K</b>
+                  </button>
+                  <button type="button" class="lcd-menu-row" id="row-ui-clicks">
+                    <span>TACTILE MECH CLICKS</span>
+                    <b id="val-ui-clicks">ON</b>
+                  </button>
+                  <button type="button" class="lcd-menu-row" id="row-combo-shuffle">
+                    <span>RANDOM HARDWARE COMBO</span>
+                    <b>144 COMBOS ▸</b>
+                  </button>
+                  <button type="button" class="lcd-menu-row" id="row-reset-all">
+                    <span>FACTORY DEFAULT RESET</span>
+                    <b>RESET ▸</b>
+                  </button>
                 </div>
               </div>
-            </div>
-            <div class="strip-footer">
-              <button type="button" class="mute-pip-btn" id="mute-noise" data-channel="noise" aria-pressed="false" aria-label="Mute Noise Channel">
-                <span class="led led-mute" id="led-mute-noise"></span>
-              </button>
-              <span class="strip-label">NOISE</span>
-            </div>
-          </div>
 
-          <!-- Channel 2: RAIN -->
-          <div class="fader-strip" data-channel="rain">
-            <button type="button" class="mode-pill" id="mode-rain" data-channel="rain" title="Cycle Rain Mode">
-              <span class="mode-pill-text" id="mode-text-rain">DRIZZLE</span>
-            </button>
-            <div class="fader-well">
-              <div class="fader-scale" aria-hidden="true">
-                <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
-              </div>
-              <div class="fader-track" id="track-rain" role="slider" tabindex="0"
-                   aria-label="Rain Channel Level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="65" data-channel="rain">
-                <div class="fader-fill" id="fill-rain"></div>
-                <div class="fader-cap" id="cap-rain">
-                  <span class="cap-grip"></span>
-                  <span class="cap-tick"></span>
-                  <span class="cap-grip"></span>
+              <!-- TAB 4: USER MEMORY & JSON PRESET I/O -->
+              <div class="lcd-sys-pane" id="sys-pane-mem" hidden>
+                <div class="lcd-mem-row">
+                  <input type="text" id="custom-mix-name" class="lcd-input" maxlength="16" placeholder="MIX NAME..." aria-label="Custom Mix Name" />
+                  <button type="button" class="lcd-mini-act" id="btn-save-mix">SAVE</button>
+                  <button type="button" class="lcd-mini-act" id="btn-export-json">EXP</button>
+                  <button type="button" class="lcd-mini-act" id="btn-import-json">IMP</button>
+                </div>
+                <div class="lcd-saved-chips" id="sys-saved-list"></div>
+                <div class="lcd-io-box" id="sys-io-box" hidden>
+                  <textarea id="sys-io-area" class="lcd-textarea" placeholder="Paste preset JSON..."></textarea>
+                  <div class="lcd-io-btns">
+                    <button type="button" class="lcd-mini-act" id="btn-apply-import">APPLY</button>
+                    <button type="button" class="lcd-mini-act" id="btn-cancel-import">CLOSE</button>
+                  </div>
                 </div>
               </div>
-            </div>
-            <div class="strip-footer">
-              <button type="button" class="mute-pip-btn" id="mute-rain" data-channel="rain" aria-pressed="false" aria-label="Mute Rain Channel">
-                <span class="led led-mute" id="led-mute-rain"></span>
-              </button>
-              <span class="strip-label">RAIN</span>
-            </div>
-          </div>
 
-          <!-- Channel 3: NATURE -->
-          <div class="fader-strip" data-channel="nature">
-            <button type="button" class="mode-pill" id="mode-nature" data-channel="nature" title="Cycle Nature Mode">
-              <span class="mode-pill-text" id="mode-text-nature">FOREST</span>
-            </button>
-            <div class="fader-well">
-              <div class="fader-scale" aria-hidden="true">
-                <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+              <div class="lcd-sys-footer">
+                <span id="sys-toast">TAP ITEM TO APPLY · 12×12 = 144 COMBOS</span>
+                <span>SYS:EXIT</span>
               </div>
-              <div class="fader-track" id="track-nature" role="slider" tabindex="0"
-                   aria-label="Nature Channel Level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="30" data-channel="nature">
-                <div class="fader-fill" id="fill-nature"></div>
-                <div class="fader-cap" id="cap-nature">
-                  <span class="cap-grip"></span>
-                  <span class="cap-tick"></span>
-                  <span class="cap-grip"></span>
-                </div>
-              </div>
-            </div>
-            <div class="strip-footer">
-              <button type="button" class="mute-pip-btn" id="mute-nature" data-channel="nature" aria-pressed="false" aria-label="Mute Nature Channel">
-                <span class="led led-mute" id="led-mute-nature"></span>
-              </button>
-              <span class="strip-label">NATURE</span>
-            </div>
-          </div>
-
-          <!-- Channel 4: HEARTH -->
-          <div class="fader-strip" data-channel="hearth">
-            <button type="button" class="mode-pill" id="mode-hearth" data-channel="hearth" title="Cycle Hearth Mode">
-              <span class="mode-pill-text" id="mode-text-hearth">FIRE</span>
-            </button>
-            <div class="fader-well">
-              <div class="fader-scale" aria-hidden="true">
-                <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
-              </div>
-              <div class="fader-track" id="track-hearth" role="slider" tabindex="0"
-                   aria-label="Hearth Channel Level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="25" data-channel="hearth">
-                <div class="fader-fill" id="fill-hearth"></div>
-                <div class="fader-cap" id="cap-hearth">
-                  <span class="cap-grip"></span>
-                  <span class="cap-tick"></span>
-                  <span class="cap-grip"></span>
-                </div>
-              </div>
-            </div>
-            <div class="strip-footer">
-              <button type="button" class="mute-pip-btn" id="mute-hearth" data-channel="hearth" aria-pressed="false" aria-label="Mute Hearth Channel">
-                <span class="led led-mute" id="led-mute-hearth"></span>
-              </button>
-              <span class="strip-label">HEARTH</span>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- 4. GENERATIVE MUSIC ENGINE MODULE -->
-      <section class="module-bay music-bay" aria-label="Generative Music Synthesizer">
-        <div class="music-top-row">
-          <button type="button" class="latch-toggle" id="btn-music-eng" aria-pressed="true">
-            <span class="led led-amber" id="led-music-eng"></span>
-            <span class="latch-text">MUSIC ENG</span>
-          </button>
+      <div class="chassis-seam" aria-hidden="true"></div>
 
-          <div class="music-param-pills">
-            <button type="button" class="hw-mini-btn" id="btn-music-key" title="Cycle Musical Key">
-              <span class="mini-k">KEY</span>
-              <span class="mini-v" id="val-music-key">D</span>
+      <!-- ================================================================
+           ZONE 3: 4 RIBBED ROLLER FADERS + 5 GENERATIVE MUSIC BANK PADS
+           ================================================================ -->
+      <section class="deck-mixer" aria-label="Procedural Ambient Rollers and Music Engine">
+        <!-- 4 Vertical Ribbed Hardware Rollers (Inspired by AA-2400 Tuner Wheel) -->
+        <div class="roller-bank" id="fader-bank">
+          <div class="roller-strip" data-channel="noise">
+            <button type="button" class="mode-cap" id="mode-noise" data-channel="noise" title="Cycle Noise Mode">
+              <span id="mode-text-noise">BROWN</span>
             </button>
-            <button type="button" class="hw-mini-btn" id="btn-music-drift" title="Cycle Drift Speed">
-              <span class="mini-k">DRIFT</span>
-              <span class="mini-v" id="val-music-drift">SLOW</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- 4 Tactile Bank Pads -->
-        <div class="bank-pads" role="radiogroup" aria-label="Generative Music Bank">
-          <button type="button" class="hw-pad active" id="pad-worship" data-bank="worship" role="radio" aria-checked="true">
-            <span class="led led-pad"></span>
-            <span class="pad-name">WORSHIP</span>
-          </button>
-          <button type="button" class="hw-pad" id="pad-lofi" data-bank="lofi" role="radio" aria-checked="false">
-            <span class="led led-pad"></span>
-            <span class="pad-name">LO-FI</span>
-          </button>
-          <button type="button" class="hw-pad" id="pad-pads" data-bank="pads" role="radio" aria-checked="false">
-            <span class="led led-pad"></span>
-            <span class="pad-name">PADS</span>
-          </button>
-          <button type="button" class="hw-pad" id="pad-piano" data-bank="piano" role="radio" aria-checked="false">
-            <span class="led led-pad"></span>
-            <span class="pad-name">PIANO</span>
-          </button>
-        </div>
-
-        <!-- Dedicated Horizontal Music Level Fader -->
-        <div class="music-level-row">
-          <span class="silk-label">MUS LVL</span>
-          <div class="h-fader-track" id="track-music" role="slider" tabindex="0"
-               aria-label="Generative Music Level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="55">
-            <div class="h-fader-fill" id="fill-music"></div>
-            <div class="h-fader-cap" id="cap-music">
-              <span class="h-cap-tick"></span>
+            <div class="roller-pocket">
+              <div class="roller-track" id="track-noise" role="slider" tabindex="0"
+                   aria-label="Noise Channel Level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="34" data-channel="noise">
+                <div class="roller-drum">
+                  <div class="roller-fill" id="fill-noise"></div>
+                  <div class="roller-marker" id="cap-noise"></div>
+                </div>
+              </div>
+            </div>
+            <div class="roller-foot">
+              <button type="button" class="mute-pip" id="mute-noise" data-channel="noise" aria-pressed="false" aria-label="Mute Noise">
+                <span class="led-pip" id="led-mute-noise"></span>
+              </button>
+              <span class="ch-silk">NOISE</span>
             </div>
           </div>
-          <span class="silk-value" id="val-music-lvl">55%</span>
+
+          <div class="roller-strip" data-channel="rain">
+            <button type="button" class="mode-cap" id="mode-rain" data-channel="rain" title="Cycle Rain Mode">
+              <span id="mode-text-rain">DRIZZLE</span>
+            </button>
+            <div class="roller-pocket">
+              <div class="roller-track" id="track-rain" role="slider" tabindex="0"
+                   aria-label="Rain Channel Level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="62" data-channel="rain">
+                <div class="roller-drum">
+                  <div class="roller-fill" id="fill-rain"></div>
+                  <div class="roller-marker" id="cap-rain"></div>
+                </div>
+              </div>
+            </div>
+            <div class="roller-foot">
+              <button type="button" class="mute-pip" id="mute-rain" data-channel="rain" aria-pressed="false" aria-label="Mute Rain">
+                <span class="led-pip" id="led-mute-rain"></span>
+              </button>
+              <span class="ch-silk">RAIN</span>
+            </div>
+          </div>
+
+          <div class="roller-strip" data-channel="nature">
+            <button type="button" class="mode-cap" id="mode-nature" data-channel="nature" title="Cycle Nature Mode">
+              <span id="mode-text-nature">FOREST</span>
+            </button>
+            <div class="roller-pocket">
+              <div class="roller-track" id="track-nature" role="slider" tabindex="0"
+                   aria-label="Nature Channel Level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="24" data-channel="nature">
+                <div class="roller-drum">
+                  <div class="roller-fill" id="fill-nature"></div>
+                  <div class="roller-marker" id="cap-nature"></div>
+                </div>
+              </div>
+            </div>
+            <div class="roller-foot">
+              <button type="button" class="mute-pip" id="mute-nature" data-channel="nature" aria-pressed="false" aria-label="Mute Nature">
+                <span class="led-pip" id="led-mute-nature"></span>
+              </button>
+              <span class="ch-silk">NATURE</span>
+            </div>
+          </div>
+
+          <div class="roller-strip" data-channel="hearth">
+            <button type="button" class="mode-cap" id="mode-hearth" data-channel="hearth" title="Cycle Hearth Mode">
+              <span id="mode-text-hearth">VINYL</span>
+            </button>
+            <div class="roller-pocket">
+              <div class="roller-track" id="track-hearth" role="slider" tabindex="0"
+                   aria-label="Hearth Channel Level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="18" data-channel="hearth">
+                <div class="roller-drum">
+                  <div class="roller-fill" id="fill-hearth"></div>
+                  <div class="roller-marker" id="cap-hearth"></div>
+                </div>
+              </div>
+            </div>
+            <div class="roller-foot">
+              <button type="button" class="mute-pip" id="mute-hearth" data-channel="hearth" aria-pressed="true" aria-label="Mute Hearth">
+                <span class="led-pip" id="led-mute-hearth"></span>
+              </button>
+              <span class="ch-silk">HEARTH</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Generative Music Deck (5 Hardware Pads + FOLIO Brass-Capped Horizontal Roller) -->
+        <div class="music-deck" id="music-bay">
+          <div class="music-ctrl-bar">
+            <button type="button" class="hw-latch" id="btn-music-eng" aria-pressed="true">
+              <span class="led-pip on" id="led-music-eng"></span>
+              <span>MUSIC ENG</span>
+            </button>
+            <div class="music-mini-group">
+              <button type="button" class="hw-micro-key" id="btn-music-key" title="Cycle Musical Key">
+                <span class="mk-k">KEY</span><span class="mk-v" id="val-music-key">D</span>
+              </button>
+              <button type="button" class="hw-micro-key" id="btn-music-drift" title="Cycle Drift Speed">
+                <span class="mk-k">DRF</span><span class="mk-v" id="val-music-drift">SLOW</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="bank-pad-row" role="radiogroup" aria-label="Generative Music Bank">
+            <button type="button" class="hw-sq-pad" id="pad-worship" data-bank="worship" role="radio" aria-checked="false">
+              <span class="pad-pip"></span><span>WORSHIP</span>
+            </button>
+            <button type="button" class="hw-sq-pad" id="pad-lofi" data-bank="lofi" role="radio" aria-checked="false">
+              <span class="pad-pip"></span><span>LO-FI</span>
+            </button>
+            <button type="button" class="hw-sq-pad active" id="pad-pads" data-bank="pads" role="radio" aria-checked="true">
+              <span class="pad-pip"></span><span>PADS</span>
+            </button>
+            <button type="button" class="hw-sq-pad" id="pad-piano" data-bank="piano" role="radio" aria-checked="false">
+              <span class="pad-pip"></span><span>PIANO</span>
+            </button>
+            <button type="button" class="hw-sq-pad" id="pad-chiptune" data-bank="chiptune" role="radio" aria-checked="false">
+              <span class="pad-pip"></span><span>8-BIT</span>
+            </button>
+          </div>
+
+          <!-- FOLIO-01 Brass-Capped Horizontal Ribbed Roller for Music Level -->
+          <div class="h-roller-row">
+            <span class="micro-silk">MUS LVL</span>
+            <div class="h-roller-pocket">
+              <span class="brass-cap brass-l" aria-hidden="true"></span>
+              <div class="h-roller-track" id="track-music" role="slider" tabindex="0"
+                   aria-label="Generative Music Level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="48">
+                <div class="h-roller-fill" id="fill-music"></div>
+                <div class="h-roller-marker" id="cap-music"></div>
+              </div>
+              <span class="brass-cap brass-r" aria-hidden="true"></span>
+            </div>
+            <span class="micro-val" id="val-music-lvl">48%</span>
+          </div>
         </div>
       </section>
 
-      <!-- 5. BOTTOM MASTER TRANSPORT BAR -->
-      <section class="master-bar" aria-label="Master Transport, Filter, Presets, and Sleep Timer">
-        <!-- Play / Pause Latching Button -->
-        <div class="master-col col-play">
-          <button type="button" class="play-btn" id="btn-play" aria-pressed="false" aria-label="Play or Pause Audio Engine">
-            <span class="play-led" id="led-play"></span>
-            <span class="play-icon" id="play-icon" aria-hidden="true">▶</span>
-            <span class="play-label" id="play-label">PLAY</span>
-          </button>
-        </div>
+      <div class="chassis-seam" aria-hidden="true"></div>
 
-        <!-- Preset Cycle + Sleep Timer Stack -->
-        <div class="master-col col-mid">
-          <div class="preset-module">
-            <span class="silk-label">PRESET</span>
-            <div class="preset-rocker">
-              <button type="button" class="rocker-btn" id="btn-preset-prev" aria-label="Previous Preset">◄</button>
-              <span class="preset-idx" id="preset-idx">01</span>
-              <button type="button" class="rocker-btn" id="btn-preset-next" aria-label="Next Preset">►</button>
-            </div>
+      <!-- ================================================================
+           ZONE 4: AA-2400 CENTRAL ROTARY TUNER + FLANKING KEYCAPS
+           ================================================================ -->
+      <section class="tuner-deck" aria-label="Preset Navigation, Randomizer, and Master Warmth Filter">
+        <div class="tuner-flank">
+          <div class="key-slot">
+            <span class="micro-silk">PREV PST</span>
+            <button type="button" class="tactile-key" id="btn-preset-prev" aria-label="Previous Preset">◄</button>
           </div>
-
-          <div class="timer-module">
-            <button type="button" class="plunger-btn" id="btn-timer" aria-label="Cycle Sleep Timer Duration">
-              <span class="plunger-cap">TMR</span>
-            </button>
-            <div class="odometer" id="timer-odometer" aria-label="Sleep Timer Countdown">
-              <div class="odo-drum" id="odo-m1"><div class="odo-strip"></div></div>
-              <div class="odo-drum" id="odo-m2"><div class="odo-strip"></div></div>
-              <span class="odo-colon">:</span>
-              <div class="odo-drum" id="odo-s1"><div class="odo-strip"></div></div>
-              <div class="odo-drum" id="odo-s2"><div class="odo-strip"></div></div>
-            </div>
+          <div class="key-slot">
+            <span class="micro-silk">RAND MIX</span>
+            <button type="button" class="tactile-key" id="btn-rand-mix" aria-label="Generate Random Procedural Mix">⚄</button>
           </div>
         </div>
 
-        <!-- Master Filter / Warmth Knurled Rotary Dial -->
-        <div class="master-col col-dial">
-          <div class="dial-assembly">
+        <div class="tuner-center">
+          <span class="micro-silk">WARMTH // LPF</span>
+          <div class="dial-ring-wrap">
             <div class="dial-ticks" aria-hidden="true"></div>
-            <div class="rotary-dial" id="master-filter-dial" role="slider" tabindex="0"
-                 aria-label="Master Filter Warmth Cutoff" aria-valuemin="0" aria-valuemax="100" aria-valuenow="72">
-              <div class="dial-knurl"></div>
-              <div class="dial-cap" id="dial-cap">
-                <span class="dial-pointer"></span>
+            <div class="knurled-dial" id="master-filter-dial" role="slider" tabindex="0"
+                 aria-label="Master Filter Warmth Cutoff" aria-valuemin="0" aria-valuemax="100" aria-valuenow="66">
+              <div class="dial-knurl-outer" id="dial-cap">
+                <span class="dial-notch"></span>
               </div>
+              <button type="button" class="dial-center-cap" id="btn-dial-reset" title="Tap to Reset Warmth Filter">
+                <span id="dial-center-label">LPF</span>
+              </button>
             </div>
           </div>
-          <span class="silk-label">WARMTH / LPF</span>
+        </div>
+
+        <div class="tuner-flank">
+          <div class="key-slot">
+            <span class="micro-silk">NEXT PST</span>
+            <button type="button" class="tactile-key" id="btn-preset-next" aria-label="Next Preset">►</button>
+          </div>
+          <div class="key-slot">
+            <span class="micro-silk">COMBO ✦</span>
+            <button type="button" class="tactile-key" id="btn-rand-combo" aria-label="Shuffle Chassis and LCD Theme Combo">✦</button>
+          </div>
         </div>
       </section>
 
-      <!-- SPEAKER GRILLE PERFORATIONS -->
-      <footer class="speaker-grille" aria-hidden="true">
-        <div class="grille-dots"></div>
-        <span class="chassis-serial">AETHER-01 // GENERATIVE ENGINE · ZERO-LOOP SYNTH</span>
-        <div class="grille-dots"></div>
-      </footer>
-
-      <!-- SYS DRAWER / MODAL -->
-      <div class="sys-backdrop" id="sys-backdrop" hidden>
-        <div class="sys-drawer" id="sys-drawer" role="dialog" aria-modal="true" aria-labelledby="sys-title">
-          <div class="sys-header">
-            <h2 id="sys-title" class="sys-title">SYS // HARDWARE CONFIG</h2>
-            <button type="button" class="hw-pill-btn" id="btn-sys-close" aria-label="Close System Drawer">ESC</button>
-          </div>
-
-          <div class="sys-body">
-            <!-- Chassis Theme Switcher -->
-            <div class="sys-group">
-              <label class="sys-label">CHASSIS FINISH</label>
-              <div class="sys-seg-control">
-                <button type="button" class="seg-btn active" id="theme-dark" data-theme-choice="dark-studio">
-                  <span class="led led-seg"></span> DARK STUDIO
-                </button>
-                <button type="button" class="seg-btn" id="theme-beige" data-theme-choice="archival-beige">
-                  <span class="led led-seg"></span> ARCHIVAL BEIGE
-                </button>
-              </div>
-            </div>
-
-            <!-- Audio Quality & Tactile Clicks -->
-            <div class="sys-row-2">
-              <div class="sys-group">
-                <label class="sys-label">DSP QUALITY</label>
-                <div class="sys-seg-control">
-                  <button type="button" class="seg-btn active" id="qual-studio" data-qual="studio">STUDIO 48K</button>
-                  <button type="button" class="seg-btn" id="qual-eco" data-qual="eco">ECO</button>
-                </div>
-              </div>
-              <div class="sys-group">
-                <label class="sys-label">TACTILE CLICKS</label>
-                <div class="sys-seg-control">
-                  <button type="button" class="seg-btn active" id="clicks-on" data-clicks="on">ON</button>
-                  <button type="button" class="seg-btn" id="clicks-off" data-clicks="off">OFF</button>
-                </div>
-              </div>
-            </div>
-
-            <!-- Custom User Mix Slot -->
-            <div class="sys-group">
-              <label class="sys-label">USER MEMORY &amp; PRESET I/O</label>
-              <div class="sys-action-row">
-                <input type="text" id="custom-mix-name" class="sys-input" maxlength="18" placeholder="CUSTOM MIX NAME..." aria-label="Custom Mix Name" />
-                <button type="button" class="hw-action-btn" id="btn-save-mix">SAVE</button>
-              </div>
-              <div class="sys-saved-list" id="sys-saved-list"></div>
-              <div class="sys-io-row">
-                <button type="button" class="hw-action-btn" id="btn-export-json">EXPORT JSON</button>
-                <button type="button" class="hw-action-btn" id="btn-import-json">IMPORT JSON</button>
-                <button type="button" class="hw-action-btn danger" id="btn-reset-defaults">RESET</button>
-              </div>
-              <textarea id="sys-io-area" class="sys-textarea" hidden placeholder="Paste preset JSON here and tap APPLY IMPORT..."></textarea>
-              <div class="sys-io-confirm" id="sys-io-confirm" hidden>
-                <button type="button" class="hw-action-btn" id="btn-apply-import">APPLY IMPORT</button>
-                <button type="button" class="hw-action-btn" id="btn-cancel-import">CANCEL</button>
-              </div>
-              <div class="sys-toast" id="sys-toast" role="status" aria-live="polite"></div>
-            </div>
-          </div>
+      <!-- ================================================================
+           ZONE 5: BOTTOM TRANSPORT BAR (AA-2400 PLAY BAR + ODOMETER + TMR)
+           ================================================================ -->
+      <section class="transport-deck" aria-label="Live Playback and Sleep Timer">
+        <div class="transport-play-col">
+          <span class="micro-silk">AUDIO ENGINE · 1.5S SOFT FADE</span>
+          <button type="button" class="live-play-bar" id="btn-play" aria-pressed="false" aria-label="Play or Pause Audio Engine">
+            <span class="play-bar-dot" id="led-play"></span>
+            <span class="play-bar-icon" id="play-icon" aria-hidden="true">▶</span>
+            <span class="play-bar-text" id="play-label">LIVE PLAY / PAUSE</span>
+          </button>
         </div>
-      </div>
+
+        <div class="transport-tmr-col">
+          <div class="odometer" id="timer-odometer" aria-label="Sleep Timer Mechanical Odometer">
+            <div class="odo-drum" id="odo-m1"><div class="odo-strip"></div></div>
+            <div class="odo-drum" id="odo-m2"><div class="odo-strip"></div></div>
+            <span class="odo-colon">:</span>
+            <div class="odo-drum" id="odo-s1"><div class="odo-strip"></div></div>
+            <div class="odo-drum" id="odo-s2"><div class="odo-strip"></div></div>
+          </div>
+          <button type="button" class="amber-plunger" id="btn-timer" aria-label="Cycle Sleep Timer Duration">
+            <span class="plunger-dot"></span>
+            <span>SLEEP</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           FOOTER: STAMPED SERIAL + PERFORATED SPEAKER GRILLE
+           ================================================================ -->
+      <footer class="hh-footer" aria-hidden="true">
+        <div class="footer-silk">
+          <span>AETHER-01 · HANDHELD GENERATIVE CONSOLE</span>
+          <span>144 COMBOS · 15 PRESETS</span>
+        </div>
+        <div class="grille-matrix"></div>
+      </footer>
     </main>
   </div>
 
