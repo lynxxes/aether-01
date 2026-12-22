@@ -107,7 +107,37 @@ function generateBuffers(ctx) {
     impData[i] = Math.random() * 2 - 1;
   }
 
-  return { pink, brown, impulse };
+  // Authentic Game Boy 15-bit LFSR Noise (4s mono, sample-and-hold stepped for retro drums & SFX)
+  const lfsr = ctx.createBuffer(1, sr * 4, sr);
+  const lfsrData = lfsr.getChannelData(0);
+  let reg15 = 0x7FFF;
+  const step15 = Math.max(2, Math.floor(sr / 11500));
+  let hold15 = 0;
+  for (let i = 0; i < lfsrData.length; i++) {
+    if (i % step15 === 0) {
+      const bit = (reg15 ^ (reg15 >> 1)) & 1;
+      reg15 = (reg15 >> 1) | (bit << 14);
+      hold15 = (reg15 & 1) ? 0.82 : -0.82;
+    }
+    lfsrData[i] = hold15;
+  }
+
+  // Authentic Game Boy 7-bit Metallic LFSR Noise (2s mono, iconic retro hi-hats, cymbals & sparks)
+  const lfsr7 = ctx.createBuffer(1, sr * 2, sr);
+  const lfsr7Data = lfsr7.getChannelData(0);
+  let reg7 = 0x7F;
+  const step7 = Math.max(3, Math.floor(sr / 9200));
+  let hold7 = 0;
+  for (let i = 0; i < lfsr7Data.length; i++) {
+    if (i % step7 === 0) {
+      const bit = (reg7 ^ (reg7 >> 1)) & 1;
+      reg7 = (reg7 >> 1) | (bit << 6);
+      hold7 = (reg7 & 1) ? 0.78 : -0.78;
+    }
+    lfsr7Data[i] = hold7;
+  }
+
+  return { pink, brown, impulse, lfsr, lfsr7 };
 }
 
 function generateReverbIR(ctx, duration = 4.0, decay = 3.0) {
@@ -136,13 +166,38 @@ function createPulseWave(ctx, duty = 0.25, harmonics = 28) {
   return ctx.createPeriodicWave(real, imag, { disableNormalization: false });
 }
 
-// Synthesize a 1-second silent 8-bit mono PCM WAV in memory (zero external files).
-// Playing a non-muted silent <audio> loop alongside Web Audio forces iOS Safari /
-// Home Screen PWAs into AVAudioSessionCategoryPlayback so audio plays even when
-// the physical iPhone ringer/silent switch is OFF.
-function createSilentWavUrl() {
+// Authentic Game Boy 32-sample 4-bit Wave-RAM wavetable converted via DFT into PeriodicWave
+function createQuantizedWave(ctx, shapeFn, harmonics = 16) {
+  const N = 32;
+  const table = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    const raw = clamp(shapeFn(i / N), -1, 1);
+    // 4-bit quantization (16 discrete steps like DMG-01 Wave Channel!)
+    table[i] = Math.round(((raw + 1) * 0.5) * 15) / 7.5 - 1;
+  }
+  const real = new Float32Array(harmonics);
+  const imag = new Float32Array(harmonics);
+  for (let k = 1; k < harmonics; k++) {
+    let re = 0, im = 0;
+    for (let n = 0; n < N; n++) {
+      const ang = (2 * Math.PI * k * n) / N;
+      re += table[n] * Math.cos(ang);
+      im -= table[n] * Math.sin(ang);
+    }
+    real[k] = (2 * re) / N;
+    imag[k] = (2 * im) / N;
+  }
+  return ctx.createPeriodicWave(real, imag, { disableNormalization: false });
+}
+
+// Synthesize a 30-second silent 8-bit mono PCM WAV in memory (zero external files).
+// Playing a long, DOM-attached, non-muted silent <audio loop> alongside Web Audio
+// keeps iOS Safari / Home Screen PWAs and Android Chrome in media playback mode
+// (AVAudioSessionCategoryPlayback + Foreground Media Service) so audio plays both
+// with the physical ringer switch OFF AND continuously when the screen is locked.
+function createSilentWavUrl(durationSec = 30) {
   const sampleRate = 8000;
-  const numSamples = sampleRate; // 1.0s
+  const numSamples = sampleRate * durationSec;
   const buf = new ArrayBuffer(44 + numSamples);
   const view = new DataView(buf);
   const writeStr = (off, str) => {
@@ -161,7 +216,7 @@ function createSilentWavUrl() {
   view.setUint16(34, 8, true);          // 8-bit unsigned PCM
   writeStr(36, 'data');
   view.setUint32(40, numSamples, true);
-  new Uint8Array(buf, 44).fill(0x80);   // 0x80 = exact zero-amplitude silence
+  new Uint8Array(buf, 44).fill(0x80);   // 0x80 = exact mathematical zero silence
   return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
 }
 
@@ -172,18 +227,31 @@ export class AetherStationEngine {
   constructor() {
     this.ctx = null;
     this.buffers = null;
+    this.pulse50 = null;
     this.pulse25 = null;
     this.pulse125 = null;
+    this.waveTri4 = null;
+    this.wavePluck4 = null;
+    this.waveRhodes4 = null;
+    this.waveOrgan4 = null;
+    this.wavePiano4 = null;
     this.isInitialized = false;
     this.isPlaying = false;
     this.uiClicksEnabled = true;
     this.quality = 'studio';
     this.userWarmthOffset = 0; // -30..+30 fine warmth trim from SYS
 
-    // iOS Silent/Ringer-Off Playback Session Anchor
+    // Lock-screen & iOS silent-switch playback session anchor + watchdog
     this.iosAudioEl = null;
     this.iosSilentUrl = null;
     this._iosStopTimer = null;
+    this._lifecycleBound = false;
+    this._suppressAnchorEvents = false;
+    this._lastWatchdogCtxTime = -1;
+    this._lastWatchdogWallMs = 0;
+    this._lastBgCallbackMs = 0;
+    this.onBackgroundTick = null;
+    this.onExternalTransport = null;
 
     // Master buses
     this.envBus = null;
@@ -207,7 +275,9 @@ export class AetherStationEngine {
     this.envTimers = [];
     this.envFadeGain = null;
 
-    // UTC-synced lookahead scheduler
+    // Unthrottled Web Worker + UTC-synced lookahead scheduler
+    this.schedulerWorker = null;
+    this.schedulerWorkerUrl = null;
     this.schedulerInterval = null;
     this.lastScheduledBar = -1;
     this.lastScheduledBeat = -1;
@@ -226,16 +296,45 @@ export class AetherStationEngine {
   _ensureIosPlaybackAnchor() {
     if (this.iosAudioEl || typeof document === 'undefined') return this.iosAudioEl;
     try {
-      this.iosSilentUrl = createSilentWavUrl();
+      this.iosSilentUrl = createSilentWavUrl(30);
       const el = document.createElement('audio');
       el.setAttribute('playsinline', '');
       el.setAttribute('webkit-playsinline', '');
       el.setAttribute('x-webkit-airplay', 'allow');
+      el.setAttribute('aria-hidden', 'true');
       el.preload = 'auto';
       el.loop = true;
-      el.muted = false; // Must be unmuted so iOS routes through media playback channel
-      el.volume = 0.01;
+      el.muted = false; // Must be unmuted at full volume (exact zero PCM) for lock-screen focus
+      el.volume = 1.0;
       el.src = this.iosSilentUrl;
+      // Attach to DOM without display:none so iOS WebKit preserves background media priority
+      el.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0.001;pointer-events:none;';
+      if (document.body) document.body.appendChild(el);
+
+      // Defensive restart if loop ever hiccups while playing
+      el.addEventListener('ended', () => {
+        if (this.isPlaying) {
+          try {
+            el.currentTime = 0;
+            const p = el.play();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          } catch (_) {}
+        }
+      });
+
+      // Sync with Lock Screen / AirPods / OS audio interruptions
+      el.addEventListener('pause', () => {
+        if (this._suppressAnchorEvents || !this.isPlaying) return;
+        this.pause();
+        if (typeof this.onExternalTransport === 'function') this.onExternalTransport(false);
+      });
+      el.addEventListener('play', () => {
+        if (this._suppressAnchorEvents || this.isPlaying) return;
+        this.play().then(() => {
+          if (typeof this.onExternalTransport === 'function') this.onExternalTransport(true);
+        }).catch(() => {});
+      });
+
       this.iosAudioEl = el;
     } catch (_) {}
     return this.iosAudioEl;
@@ -250,9 +349,16 @@ export class AetherStationEngine {
     const el = this._ensureIosPlaybackAnchor();
     if (el) {
       try {
+        this._suppressAnchorEvents = true;
         const p = el.play();
-        if (p && typeof p.catch === 'function') p.catch(() => {});
-      } catch (_) {}
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {}).finally(() => { this._suppressAnchorEvents = false; });
+        } else {
+          this._suppressAnchorEvents = false;
+        }
+      } catch (_) {
+        this._suppressAnchorEvents = false;
+      }
     }
   }
 
@@ -264,7 +370,11 @@ export class AetherStationEngine {
     const stopNow = () => {
       if (this.isPlaying) return;
       if (this.iosAudioEl) {
-        try { this.iosAudioEl.pause(); } catch (_) {}
+        try {
+          this._suppressAnchorEvents = true;
+          this.iosAudioEl.pause();
+        } catch (_) {}
+        setTimeout(() => { this._suppressAnchorEvents = false; }, 60);
       }
     };
     if (delayMs > 0) {
@@ -274,18 +384,87 @@ export class AetherStationEngine {
     }
   }
 
+  _reviveBackgroundAudio() {
+    if (!this.isPlaying) return;
+    this._setAudioSessionPlayback();
+    if (this.iosAudioEl && this.iosAudioEl.paused) {
+      this._startIosPlaybackAnchor();
+    }
+    if (this.ctx && (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted')) {
+      this.ctx.resume().catch(() => {});
+    }
+  }
+
+  _bindLifecycleGuards() {
+    if (this._lifecycleBound || typeof document === 'undefined') return;
+    this._lifecycleBound = true;
+
+    // Immediately pre-buffer upcoming bars/beats & keep context alive on screen lock
+    document.addEventListener('visibilitychange', () => {
+      if (!this.isPlaying) return;
+      this._reviveBackgroundAudio();
+      if (document.hidden) {
+        this._schedulerTick(3.6);
+      } else {
+        this._schedulerTick(0.4);
+      }
+    });
+
+    // If iOS interrupts/resumes audioSession (e.g. phone call or lock transition)
+    try {
+      if (typeof navigator !== 'undefined' && navigator.audioSession && typeof navigator.audioSession.addEventListener === 'function') {
+        navigator.audioSession.addEventListener('statechange', () => {
+          if (this.isPlaying && navigator.audioSession.state !== 'active') {
+            this._reviveBackgroundAudio();
+          }
+        });
+      }
+    } catch (_) {}
+  }
+
   ensureContext() {
     this._setAudioSessionPlayback();
+    this._bindLifecycleGuards();
     if (this.isInitialized && this.ctx) {
-      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') {
+        this.ctx.resume().catch(() => {});
+      }
       return this.ctx;
     }
 
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     this.ctx = new AudioCtx({ latencyHint: 'playback' });
+    this.ctx.addEventListener('statechange', () => {
+      if (this.isPlaying && this.ctx && (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted')) {
+        this.ctx.resume().catch(() => {});
+      }
+    });
     this.buffers = generateBuffers(this.ctx);
-    this.pulse25 = createPulseWave(this.ctx, 0.25);
-    this.pulse125 = createPulseWave(this.ctx, 0.125);
+    this.pulse50 = createPulseWave(this.ctx, 0.5, 24);
+    this.pulse25 = createPulseWave(this.ctx, 0.25, 28);
+    this.pulse125 = createPulseWave(this.ctx, 0.125, 28);
+    // 4-bit DMG/GBA Wave-RAM instrument tables (authentic cozy handheld character)
+    this.waveTri4 = createQuantizedWave(this.ctx, (t) => 1 - 4 * Math.abs(t - 0.5), 14);
+    this.wavePluck4 = createQuantizedWave(
+      this.ctx,
+      (t) => 0.65 * Math.sin(2 * Math.PI * t) + 0.35 * Math.sin(4 * Math.PI * t) + 0.18 * Math.sin(6 * Math.PI * t),
+      18
+    );
+    this.waveRhodes4 = createQuantizedWave(
+      this.ctx,
+      (t) => 0.78 * Math.sin(2 * Math.PI * t) + 0.24 * Math.sin(6 * Math.PI * t) + 0.10 * Math.cos(4 * Math.PI * t),
+      16
+    );
+    this.waveOrgan4 = createQuantizedWave(
+      this.ctx,
+      (t) => 0.52 * Math.sin(2 * Math.PI * t) + 0.34 * Math.sin(4 * Math.PI * t) + 0.22 * Math.sin(6 * Math.PI * t) + 0.14 * Math.sin(8 * Math.PI * t),
+      18
+    );
+    this.wavePiano4 = createQuantizedWave(
+      this.ctx,
+      (t) => 0.72 * Math.sin(2 * Math.PI * t) + 0.28 * Math.sin(4 * Math.PI * t) + 0.12 * Math.sin(8 * Math.PI * t),
+      16
+    );
 
     const ctx = this.ctx;
     this.envBus = ctx.createGain();
@@ -861,6 +1040,48 @@ export class AetherStationEngine {
       };
       thLoop();
     }
+
+    // Helper for gentle stochastic handheld SFX loops
+    const scheduleSfx = (key, initialMs, minMs, spanMs, fn) => {
+      if (!(env[key] > 0)) return;
+      const amt = env[key];
+      let first = true;
+      const loop = () => {
+        if (!this.isInitialized || this.currentStation?.num !== stnId) return;
+        const wait = first ? initialMs : minMs + Math.random() * spanMs;
+        first = false;
+        this.envTimers.push(setTimeout(() => {
+          if (this.isPlaying && this.currentStation?.num === stnId) {
+            fn(stnGain, amt);
+          }
+          loop();
+        }, wait));
+      };
+      loop();
+    };
+
+    // 16–36. HANDCRAFTED 8-BIT & 16-BIT HANDHELD WORLD SOUND EFFECTS
+    scheduleSfx('owl',        2600,  7500, 11000, (d, a) => this._triggerOwlHoot(d, a));
+    scheduleSfx('horn',       3800, 14000, 18000, (d, a) => this._triggerWatchHorn(d, a));
+    scheduleSfx('hawk',       3200,  9000, 13000, (d, a) => this._triggerAlpineBird(d, a));
+    scheduleSfx('sparks',     1200,  1600,  3400, (d, a) => this._triggerPixelSparks(d, a));
+    scheduleSfx('pages',      2400,  5500,  8500, (d, a) => this._triggerPageTurn(d, a));
+    scheduleSfx('coffee',     2000,  4800,  7600, (d, a) => this._triggerCoffeeShopFx(d, a));
+    scheduleSfx('typing',     1400,  2600,  4800, (d, a) => this._triggerRetroTyping(d, a));
+    scheduleSfx('arcade',     2200,  3600,  6200, (d, a) => this._triggerArcadeBlip(d, a));
+    scheduleSfx('sonar',      1900,  4200,  6800, (d, a) => this._triggerStarshipSonar(d, a));
+    scheduleSfx('seagull',    3000,  8000, 12500, (d, a) => this._triggerCoastalGull(d, a));
+    scheduleSfx('chimes',     1800,  4000,  7500, (d, a) => this._triggerWindChimes(d, a));
+    scheduleSfx('birds',      1600,  3200,  6000, (d, a) => this._triggerPixelBirds(d, a));
+    scheduleSfx('churchbell', 4000, 15000, 20000, (d, a) => this._triggerAbbeyBell(d, a));
+    scheduleSfx('frogs',      2100,  4400,  7200, (d, a) => this._triggerPondFrog(d, a));
+    scheduleSfx('drip',       1500,  2400,  4600, (d, a) => this._triggerDungeonDrip(d, a));
+    scheduleSfx('neon',       2800,  6500,  9500, (d, a) => this._triggerNeonCityChime(d, a));
+    scheduleSfx('ice',        2500,  5200,  8800, (d, a) => this._triggerGlassClink(d, a));
+    scheduleSfx('wrench',     2600,  6000,  9500, (d, a) => this._triggerGarageRadioFx(d, a));
+    scheduleSfx('whistle',    4200, 13000, 16000, (d, a) => this._triggerTrainWhistle(d, a));
+    scheduleSfx('savechime',  3000,  9500, 12000, (d, a) => this._triggerSaveCrystal(d, a));
+    scheduleSfx('heartbeat',  1400,  2200,  1200, (d, a) => this._triggerLullabyPulse(d, a));
   }
 
   // --------------------------------------------------------------------------
@@ -1070,37 +1291,533 @@ export class AetherStationEngine {
     src.start(now, Math.random() * 6); src.stop(now + dur + 0.1);
   }
 
+  // --- 16-36. HANDCRAFTED 8-BIT & 16-BIT HANDHELD WORLD SOUND EFFECTS ---
+  _triggerOwlHoot(dest, amt) {
+    const ctx = this.ctx, now = ctx.currentTime;
+    const base = 420 + Math.random() * 45;
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = (Math.random() * 2 - 1) * 0.65;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 1100;
+    lp.connect(pan); pan.connect(dest); pan.connect(this.reverbSend);
+    // Classic 16-bit RPG woodland owl: soft "hoo... hoo-hooo"
+    [[0, 0.24, base, base * 0.96], [0.46, 0.18, base * 1.03, base], [0.72, 0.42, base, base * 0.87]].forEach(([off, dur, f0, f1]) => {
+      const t = now + off;
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(this.waveTri4);
+      osc.frequency.setValueAtTime(f0, t);
+      osc.frequency.exponentialRampToValueAtTime(f1, t + dur);
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, t);
+      env.gain.linearRampToValueAtTime(amt * 0.11, t + 0.045);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc.connect(env); env.connect(lp);
+      osc.start(t); osc.stop(t + dur + 0.04);
+    });
+  }
+
+  _triggerWatchHorn(dest, amt) {
+    const ctx = this.ctx, now = ctx.currentTime;
+    const root = Math.random() < 0.5 ? 110 : 123.47;
+    const dur = 3.2;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(340, now);
+    lp.frequency.linearRampToValueAtTime(680, now + 1.1);
+    lp.frequency.linearRampToValueAtTime(280, now + dur);
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = (Math.random() * 2 - 1) * 0.5;
+    lp.connect(pan); pan.connect(dest); pan.connect(this.reverbSend);
+    [1, 1.5].forEach((ratio, idx) => {
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(idx === 0 ? this.pulse25 : this.waveTri4);
+      osc.frequency.value = root * ratio;
+      const env = ctx.createGain();
+      const pk = amt * (idx === 0 ? 0.075 : 0.055);
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.linearRampToValueAtTime(pk, now + 0.85);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(env); env.connect(lp);
+      osc.start(now); osc.stop(now + dur + 0.1);
+    });
+  }
+
+  _triggerAlpineBird(dest, amt) {
+    const ctx = this.ctx, now = ctx.currentTime;
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = (Math.random() * 2 - 1) * 0.72;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 2100;
+    lp.connect(pan); pan.connect(dest); pan.connect(this.reverbSend);
+    const osc = ctx.createOscillator();
+    osc.setPeriodicWave(this.waveTri4);
+    osc.frequency.setValueAtTime(1480 + Math.random() * 260, now);
+    osc.frequency.exponentialRampToValueAtTime(920, now + 0.72);
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(amt * 0.065, now + 0.08);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.78);
+    osc.connect(env); env.connect(lp);
+    osc.start(now); osc.stop(now + 0.85);
+  }
+
+  _triggerPixelSparks(dest, amt) {
+    const ctx = this.ctx, now = ctx.currentTime;
+    const count = 2 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < count; i++) {
+      const t = now + i * (0.06 + Math.random() * 0.09);
+      const src = ctx.createBufferSource();
+      src.buffer = this.buffers.lfsr7;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass'; bp.frequency.value = 1800 + Math.random() * 1400; bp.Q.value = 2.6;
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = (Math.random() * 2 - 1) * 0.65;
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(amt * 0.085, t);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.022);
+      src.connect(bp); bp.connect(pan); pan.connect(env); env.connect(dest);
+      src.start(t, Math.random()); src.stop(t + 0.028);
+    }
+  }
+
+  _triggerPageTurn(dest, amt) {
+    const ctx = this.ctx, now = ctx.currentTime;
+    // Soft double-swish of turning a heavy archival page (band-passed LFSR)
+    [0, 0.14].forEach((off, idx) => {
+      const t = now + off;
+      const dur = idx === 0 ? 0.14 : 0.19;
+      const src = ctx.createBufferSource();
+      src.buffer = this.buffers.lfsr;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(idx === 0 ? 1100 : 1450, t);
+      bp.frequency.linearRampToValueAtTime(idx === 0 ? 1650 : 900, t + dur);
+      bp.Q.value = 1.8;
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = idx === 0 ? -0.22 : 0.22;
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, t);
+      env.gain.linearRampToValueAtTime(amt * (idx === 0 ? 0.095 : 0.12), t + dur * 0.4);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      src.connect(bp); bp.connect(pan); pan.connect(env); env.connect(dest);
+      src.start(t, Math.random() * 2); src.stop(t + dur + 0.02);
+    });
+  }
+
+  _triggerCoffeeShopFx(dest, amt) {
+    const ctx = this.ctx, now = ctx.currentTime;
+    if (Math.random() < 0.55) {
+      // Cozy ceramic cup & spoon clink
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = (Math.random() * 2 - 1) * 0.55;
+      pan.connect(dest); pan.connect(this.reverbSend);
+      [0, 0.13].forEach((off, idx) => {
+        if (idx === 1 && Math.random() < 0.45) return;
+        const t = now + off;
+        [2350, 3680].forEach((f, i) => {
+          const osc = ctx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.value = f * (0.97 + Math.random() * 0.06);
+          const env = ctx.createGain();
+          env.gain.setValueAtTime(amt * (i === 0 ? 0.055 : 0.028), t);
+          env.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+          osc.connect(env); env.connect(pan);
+          osc.start(t); osc.stop(t + 0.13);
+        });
+      });
+    } else {
+      // Soft distant espresso steam puff
+      const dur = 0.65;
+      const src = ctx.createBufferSource();
+      src.buffer = this.buffers.lfsr;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass'; bp.frequency.value = 1650; bp.Q.value = 1.2;
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.linearRampToValueAtTime(amt * 0.09, now + 0.16);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      src.connect(bp); bp.connect(env); env.connect(dest);
+      src.start(now, Math.random() * 2); src.stop(now + dur + 0.03);
+    }
+  }
+
+  _triggerRetroTyping(dest, amt) {
+    const ctx = this.ctx, now = ctx.currentTime;
+    const keys = 3 + Math.floor(Math.random() * 5);
+    let t = now;
+    for (let i = 0; i < keys; i++) {
+      const src = ctx.createBufferSource();
+      src.buffer = this.buffers.lfsr;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass'; bp.frequency.value = 1400 + Math.random() * 700; bp.Q.value = 2.0;
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(amt * 0.11, t);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.016);
+      src.connect(bp); bp.connect(env); env.connect(dest);
+      src.start(t, Math.random() * 2); src.stop(t + 0.02);
+      t += 0.085 + Math.random() * 0.07;
+    }
+    // Soft tiny retro terminal confirmation blip at end of phrase
+    if (Math.random() < 0.45) {
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(this.pulse25);
+      osc.frequency.value = 1046.5;
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(amt * 0.035, t + 0.04);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+      osc.connect(env); env.connect(dest); env.connect(this.reverbSend);
+      osc.start(t + 0.04); osc.stop(t + 0.14);
+    }
+  }
+
+  _triggerArcadeBlip(dest, amt) {
+    const ctx = this.ctx, now = ctx.currentTime;
+    const patterns = [[76, 83], [72, 76, 79, 84], [79, 81, 86]];
+    const pat = patterns[Math.floor(Math.random() * patterns.length)];
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = (Math.random() * 2 - 1) * 0.65;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 2800;
+    lp.connect(pan); pan.connect(dest); pan.connect(this.delaySend); pan.connect(this.reverbSend);
+    pat.forEach((m, i) => {
+      const t = now + i * 0.075;
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(this.pulse25);
+      osc.frequency.value = midiToFreq(m);
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, t);
+      env.gain.linearRampToValueAtTime(amt * 0.052, t + 0.006);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      osc.connect(env); env.connect(lp);
+      osc.start(t); osc.stop(t + 0.18);
+    });
+  }
+
+  _triggerStarshipSonar(dest, amt) {
+    const ctx = this.ctx, now = ctx.currentTime;
+    const freq = Math.random() < 0.5 ? 880 : 1174.66;
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = (Math.random() * 2 - 1) * 0.6;
+    pan.connect(dest); pan.connect(this.delaySend); pan.connect(this.reverbSend);
+    [0, 0.24].forEach((off, idx) => {
+      const t = now + off;
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(idx === 0 ? this.pulse125 : this.waveTri4);
+      osc.frequency.value = idx === 0 ? freq : freq * 1.25;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = 2400;
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, t);
+      env.gain.linearRampToValueAtTime(amt * (idx === 0 ? 0.055 : 0.032), t + 0.01);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.36);
+      osc.connect(lp); lp.connect(env); env.connect(pan);
+      osc.start(t); osc.stop(t + 0.4);
+    });
+  }
+
+  _triggerCoastalGull(dest, amt) {
+    const ctx = this.ctx, now = ctx.currentTime;
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = (Math.random() * 2 - 1) * 0.78;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 1900;
+    lp.connect(pan); pan.connect(dest); pan.connect(this.reverbSend);
+    [0, 0.42].forEach((off, idx) => {
+      if (idx === 1 && Math.random() < 0.45) return;
+      const t = now + off;
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(this.waveTri4);
+      osc.frequency.setValueAtTime(1180 + Math.random() * 180, t);
+      osc.frequency.linearRampToValueAtTime(1420, t + 0.11);
+      osc.frequency.exponentialRampToValueAtTime(840, t + 0.38);
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, t);
+      env.gain.linearRampToValueAtTime(amt * 0.052, t + 0.07);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+      osc.connect(env); env.connect(lp);
+      osc.start(t); osc.stop(t + 0.46);
+    });
+  }
+
+  _triggerWindChimes(dest, amt) {
+    const ctx = this.ctx, now = ctx.currentTime;
+    const notes = [76, 79, 81, 83, 86, 88, 91];
+    const count = 3 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < count; i++) {
+      const t = now + i * (0.12 + Math.random() * 0.14);
+      const m = notes[Math.floor(Math.random() * notes.length)];
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(this.waveRhodes4);
+      osc.frequency.value = midiToFreq(m);
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = (Math.random() * 2 - 1) * 0.65;
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, t);
+      env.gain.linearRampToValueAtTime(amt * 0.055, t + 0.01);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 1.45);
+      osc.connect(pan); pan.connect(env);
+      env.connect(dest); env.connect(this.reverbSend);
+      osc.start(t); osc.stop(t + 1.55);
+    }
+  }
+
+  _triggerPixelBirds(dest, amt) {
+    const ctx = this.ctx, now = ctx.currentTime;
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = (Math.random() * 2 - 1) * 0.75;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 2800;
+    lp.connect(pan); pan.connect(dest); pan.connect(this.reverbSend);
+    const chirps = 2 + Math.floor(Math.random() * 3);
+    const base = 1750 + Math.random() * 550;
+    for (let i = 0; i < chirps; i++) {
+      const t = now + i * 0.125;
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(this.pulse50);
+      osc.frequency.setValueAtTime(base, t);
+      osc.frequency.exponentialRampToValueAtTime(base * (i % 2 === 0 ? 1.28 : 0.88), t + 0.075);
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, t);
+      env.gain.linearRampToValueAtTime(amt * 0.042, t + 0.012);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+      osc.connect(env); env.connect(lp);
+      osc.start(t); osc.stop(t + 0.11);
+    }
+  }
+
+  _triggerAbbeyBell(dest, amt) {
+    const ctx = this.ctx, now = ctx.currentTime;
+    const root = Math.random() < 0.5 ? 293.66 : 329.63;
+    const dur = 4.2;
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = (Math.random() * 2 - 1) * 0.4;
+    pan.connect(dest); pan.connect(this.reverbSend);
+    [[1, 0.08], [2.01, 0.04], [2.98, 0.02]].forEach(([ratio, weight], idx) => {
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(idx === 0 ? this.waveOrgan4 : this.waveTri4);
+      osc.frequency.value = root * ratio;
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.linearRampToValueAtTime(amt * weight, now + 0.018);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + dur / (idx + 1));
+      osc.connect(env); env.connect(pan);
+      osc.start(now); osc.stop(now + dur + 0.1);
+    });
+  }
+
+  _triggerPondFrog(dest, amt) {
+    const ctx = this.ctx, now = ctx.currentTime;
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = (Math.random() * 2 - 1) * 0.72;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 720;
+    lp.connect(pan); pan.connect(dest); pan.connect(this.reverbSend);
+    // Warm cozy 16-bit twilight pond frog double-croak
+    [0, 0.22].forEach((off) => {
+      const t = now + off;
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(this.wavePluck4);
+      osc.frequency.setValueAtTime(145 + Math.random() * 35, t);
+      osc.frequency.exponentialRampToValueAtTime(215 + Math.random() * 35, t + 0.11);
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, t);
+      env.gain.linearRampToValueAtTime(amt * 0.095, t + 0.025);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
+      osc.connect(env); env.connect(lp);
+      osc.start(t); osc.stop(t + 0.17);
+    });
+  }
+
+  _triggerDungeonDrip(dest, amt) {
+    const ctx = this.ctx, now = ctx.currentTime;
+    // Iconic resonant cave/dungeon water bloop in deep reverb!
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    const f0 = 580 + Math.random() * 280;
+    osc.frequency.setValueAtTime(f0, now);
+    osc.frequency.exponentialRampToValueAtTime(f0 * 2.1, now + 0.068);
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = (Math.random() * 2 - 1) * 0.72;
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(amt * 0.095, now + 0.006);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+    osc.connect(pan); pan.connect(env);
+    env.connect(dest); env.connect(this.delaySend); env.connect(this.reverbSend);
+    osc.start(now); osc.stop(now + 0.13);
+  }
+
+  _triggerNeonCityChime(dest, amt) {
+    const ctx = this.ctx, now = ctx.currentTime;
+    // Nocturnal Japanese/metro crosswalk chime (soft two-note minor-third ding-dong)
+    const pair = Math.random() < 0.5 ? [76, 72] : [79, 74];
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = (Math.random() * 2 - 1) * 0.6;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 2200;
+    lp.connect(pan); pan.connect(dest); pan.connect(this.reverbSend);
+    pair.forEach((m, idx) => {
+      const t = now + idx * 0.24;
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(this.waveRhodes4);
+      osc.frequency.value = midiToFreq(m);
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, t);
+      env.gain.linearRampToValueAtTime(amt * 0.055, t + 0.01);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+      osc.connect(env); env.connect(lp);
+      osc.start(t); osc.stop(t + 0.6);
+    });
+  }
+
+  _triggerGlassClink(dest, amt) {
+    const ctx = this.ctx, now = ctx.currentTime;
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = (Math.random() * 2 - 1) * 0.5;
+    pan.connect(dest); pan.connect(this.reverbSend);
+    [1920, 2940].forEach((f, idx) => {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = f * (0.96 + Math.random() * 0.08);
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(amt * (idx === 0 ? 0.055 : 0.03), now);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+      osc.connect(env); env.connect(pan);
+      osc.start(now); osc.stop(now + 0.18);
+    });
+  }
+
+  _triggerGarageRadioFx(dest, amt) {
+    const ctx = this.ctx, now = ctx.currentTime;
+    // Soft vintage garage AM radio tuning sweep blip
+    const osc = ctx.createOscillator();
+    osc.setPeriodicWave(this.waveTri4);
+    osc.frequency.setValueAtTime(480 + Math.random() * 400, now);
+    osc.frequency.exponentialRampToValueAtTime(920 + Math.random() * 300, now + 0.14);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'bandpass'; lp.frequency.value = 1100; lp.Q.value = 1.6;
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(amt * 0.05, now + 0.025);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+    osc.connect(lp); lp.connect(env); env.connect(dest);
+    osc.start(now); osc.stop(now + 0.22);
+  }
+
+  _triggerTrainWhistle(dest, amt) {
+    const ctx = this.ctx, now = ctx.currentTime;
+    const dur = 2.6;
+    const pan = ctx.createStereoPanner();
+    pan.pan.setValueAtTime(-0.55, now);
+    pan.pan.linearRampToValueAtTime(0.55, now + dur);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 1150;
+    lp.connect(pan); pan.connect(dest); pan.connect(this.reverbSend);
+    [311.13, 370.0, 466.16].forEach((f, idx) => {
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(idx === 0 ? this.pulse50 : this.waveTri4);
+      osc.frequency.setValueAtTime(f, now);
+      osc.frequency.linearRampToValueAtTime(f * 0.96, now + dur); // subtle Doppler drop!
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.linearRampToValueAtTime(amt * (idx === 0 ? 0.048 : 0.032), now + 0.55);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(env); env.connect(lp);
+      osc.start(now); osc.stop(now + dur + 0.1);
+    });
+  }
+
+  _triggerSaveCrystal(dest, amt) {
+    const ctx = this.ctx, now = ctx.currentTime;
+    // Classic 16-bit RPG save-room healing crystal chime!
+    const chord = [72, 76, 79, 84, 88];
+    chord.forEach((m, i) => {
+      const t = now + i * 0.085;
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(i % 2 === 0 ? this.wavePiano4 : this.pulse125);
+      osc.frequency.value = midiToFreq(m);
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = -0.45 + i * 0.22;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = 3200;
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, t);
+      env.gain.linearRampToValueAtTime(amt * 0.055, t + 0.015);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 1.3);
+      osc.connect(lp); lp.connect(pan); pan.connect(env);
+      env.connect(dest); env.connect(this.delaySend); env.connect(this.reverbSend);
+      osc.start(t); osc.stop(t + 1.4);
+    });
+  }
+
+  _triggerLullabyPulse(dest, amt) {
+    const ctx = this.ctx, now = ctx.currentTime;
+    // Ultra-gentle deep pillow sub-pulse + soft starlight breath
+    [0, 0.34].forEach((off, idx) => {
+      const t = now + off;
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(idx === 0 ? 62 : 52, t);
+      osc.frequency.exponentialRampToValueAtTime(38, t + 0.22);
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, t);
+      env.gain.linearRampToValueAtTime(amt * (idx === 0 ? 0.14 : 0.095), t + 0.035);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+      osc.connect(env); env.connect(dest);
+      osc.start(t); osc.stop(t + 0.36);
+    });
+  }
+
   // ==========================================================================
   // GLOBAL UTC-SYNCED GENERATIVE MUSIC SCHEDULER
   // ==========================================================================
   _getBarDuration(music) {
-    if (!music) return 4.0;
+    if (!music) return 3.2;
     const { style, drift } = music;
-    if (style === 'lofi') {
-      const bpm = drift === 'MED' ? 74 : drift === 'STILL' ? 56 : 64;
-      return (60 / bpm) * 4;
-    }
     if (style === 'chiptune') {
-      const bpm = drift === 'MED' ? 92 : drift === 'STILL' ? 60 : 72;
+      const bpm = drift === 'MED' ? 114 : drift === 'STILL' ? 82 : 96;
       return (60 / bpm) * 4;
     }
-    if (style === 'guitar' || style === 'lute') {
-      const bpm = drift === 'MED' ? 84 : drift === 'STILL' ? 56 : 68;
+    if (style === 'gb-lofi' || style === 'lofi') {
+      const bpm = drift === 'MED' ? 86 : drift === 'STILL' ? 70 : 78;
       return (60 / bpm) * 4;
     }
-    if (style === 'piano') {
-      return drift === 'MED' ? 3.2 : drift === 'STILL' ? 5.6 : 4.2;
+    if (style === 'gb-jazz') {
+      const bpm = drift === 'MED' ? 96 : drift === 'STILL' ? 74 : 84;
+      return (60 / bpm) * 4;
     }
-    if (style === 'worship') {
-      return drift === 'MED' ? 5.4 : drift === 'STILL' ? 8.4 : 6.8;
+    if (style === 'gb-kalimba') {
+      const bpm = drift === 'MED' ? 104 : drift === 'STILL' ? 80 : 92;
+      return (60 / bpm) * 4;
     }
-    return drift === 'MED' ? 6.0 : drift === 'STILL' ? 9.0 : 7.4;
+    if (style === 'gb-guitar' || style === 'guitar' || style === 'gb-harp' || style === 'lute' || style === 'gb-koto') {
+      const bpm = drift === 'MED' ? 100 : drift === 'STILL' ? 76 : 88;
+      return (60 / bpm) * 4;
+    }
+    if (style === 'gb-musicbox' || style === 'gb-flute') {
+      const bpm = drift === 'MED' ? 96 : drift === 'STILL' ? 72 : 84;
+      return (60 / bpm) * 4;
+    }
+    if (style === 'gb-piano' || style === 'piano') {
+      return drift === 'MED' ? 2.4 : drift === 'STILL' ? 3.5 : 2.9;
+    }
+    if (style === 'gb-brass') {
+      const bpm = drift === 'MED' ? 84 : drift === 'STILL' ? 66 : 74;
+      return (60 / bpm) * 4;
+    }
+    if (style === 'gb-organ' || style === 'worship') {
+      return drift === 'MED' ? 3.6 : drift === 'STILL' ? 4.8 : 4.2;
+    }
+    // gb-synth, gb-bell, pads
+    return drift === 'MED' ? 3.8 : drift === 'STILL' ? 5.0 : 4.4;
   }
 
   getEstimatedBpm(station = this.currentStation) {
     const m = station?.music;
     if (!m) return 0;
-    if (m.drift === 'STILL' && (m.style === 'pads' || m.style === 'worship')) return 0;
+    if (m.drift === 'STILL' && (m.style === 'pads' || m.style === 'gb-synth' || m.style === 'gb-organ' || m.style === 'worship' || m.style === 'gb-bell')) {
+      return 0;
+    }
     const barDur = this._getBarDuration(m);
     return Math.round(240 / barDur);
   }
@@ -1117,19 +1834,75 @@ export class AetherStationEngine {
   }
 
   _startScheduler() {
-    if (this.schedulerInterval) return;
-    this.schedulerInterval = setInterval(() => this._schedulerTick(), 55);
-    this._schedulerTick();
+    this._lastWatchdogCtxTime = this.ctx ? this.ctx.currentTime : -1;
+    this._lastWatchdogWallMs = Date.now();
+
+    // Use an inline Blob Web Worker for the scheduler heartbeat so mobile Safari/Chrome
+    // background tab timer throttling does NOT starve music scheduling when locked.
+    if (!this.schedulerWorker && typeof Worker !== 'undefined' && typeof Blob !== 'undefined') {
+      try {
+        const src = 'let id=null;self.onmessage=(e)=>{if(e.data==="start"){if(!id)id=setInterval(()=>self.postMessage(1),75);}else if(e.data==="stop"){if(id){clearInterval(id);id=null;}}};';
+        this.schedulerWorkerUrl = URL.createObjectURL(new Blob([src], { type: 'application/javascript' }));
+        this.schedulerWorker = new Worker(this.schedulerWorkerUrl);
+        this.schedulerWorker.onmessage = () => this._heartbeat();
+      } catch (_) {
+        this.schedulerWorker = null;
+      }
+    }
+
+    if (this.schedulerWorker) {
+      this.schedulerWorker.postMessage('start');
+    } else if (!this.schedulerInterval) {
+      this.schedulerInterval = setInterval(() => this._heartbeat(), 75);
+    }
+
+    this._heartbeat();
   }
 
   _stopScheduler() {
+    if (this.schedulerWorker) {
+      try { this.schedulerWorker.postMessage('stop'); } catch (_) {}
+    }
     if (this.schedulerInterval) {
       clearInterval(this.schedulerInterval);
       this.schedulerInterval = null;
     }
   }
 
-  _schedulerTick() {
+  _heartbeat() {
+    if (!this.isPlaying || !this.ctx) return;
+
+    const wallNow = Date.now();
+    // 1. iOS / Mobile Lock-Screen Clock Watchdog: verify AudioContext time is advancing
+    if (wallNow - this._lastWatchdogWallMs >= 1400) {
+      const curCtxTime = this.ctx.currentTime;
+      if (this.ctx.state !== 'running' || curCtxTime <= this._lastWatchdogCtxTime + 0.01) {
+        this._reviveBackgroundAudio();
+      }
+      this._lastWatchdogCtxTime = curCtxTime;
+      this._lastWatchdogWallMs = wallNow;
+    }
+
+    // 2. Drive background-resilient 1s tick (keeps sleep timer & fade-out exact when locked)
+    if (typeof this.onBackgroundTick === 'function' && wallNow - this._lastBgCallbackMs >= 950) {
+      this._lastBgCallbackMs = wallNow;
+      try { this.onBackgroundTick(); } catch (_) {}
+    }
+
+    // 3. Schedule UTC-synced music bars & beats with generous lock-screen lookahead
+    this._schedulerTick();
+  }
+
+  _getDrumKit(music) {
+    if (!music) return 'none';
+    if (music.drums) return music.drums;
+    if (music.style === 'gb-lofi' || music.style === 'lofi') return 'gb-boom';
+    if (music.style === 'chiptune') return 'gb-chip';
+    if (music.style === 'gb-jazz') return 'gb-jazz';
+    return 'none';
+  }
+
+  _schedulerTick(overrideLookahead = null) {
     if (!this.ctx || !this.isPlaying || !this.currentStation || !this.currentStation.music) {
       return;
     }
@@ -1137,38 +1910,59 @@ export class AetherStationEngine {
     const m = stn.music;
     const utcNow = Date.now() / 1000;
     const audioNow = this.ctx.currentTime;
-    const lookahead = 0.22;
+    const isHidden = typeof document !== 'undefined' && document.hidden;
+    const lookahead = overrideLookahead != null ? overrideLookahead : (isHidden ? 2.6 : 0.35);
 
     const barDur = this._getBarDuration(m);
     const curBar = Math.floor(utcNow / barDur);
 
-    // If we just tuned in mid-bar, immediately trigger the current bar cleanly if not scheduled yet
-    if (this.lastScheduledBar === -1) {
+    // If we just tuned in mid-bar (or resumed from a long stall), immediately trigger current bar
+    if (this.lastScheduledBar === -1 || this.lastScheduledBar < curBar - 1) {
       this.lastScheduledBar = curBar;
       this._scheduleBar(audioNow + 0.06, stn, curBar, barDur);
     }
 
-    // Schedule upcoming global UTC bar boundaries precisely
-    const nextBar = curBar + 1;
-    const nextBarUtc = nextBar * barDur;
-    const deltaSec = nextBarUtc - utcNow;
-    if (deltaSec <= lookahead && this.lastScheduledBar < nextBar) {
+    // Pre-schedule ALL upcoming global UTC bar boundaries within lookahead window (max 4/tick)
+    let barsQueued = 0;
+    let nextBar = Math.max(curBar + 1, this.lastScheduledBar + 1);
+    while (barsQueued < 4) {
+      const deltaSec = nextBar * barDur - utcNow;
+      if (deltaSec > lookahead) break;
       this.lastScheduledBar = nextBar;
       this._scheduleBar(audioNow + Math.max(0.02, deltaSec), stn, nextBar, barDur);
+      nextBar += 1;
+      barsQueued += 1;
     }
 
-    // Schedule synchronized Lo-Fi / Chiptune eighth-note beat grid on global UTC clock
-    if ((m.style === 'lofi' || m.style === 'chiptune') && m.drift !== 'STILL') {
+    // Pre-schedule synchronized 8-bit / 16-bit Game Boy drum tracks within lookahead window
+    const drumKit = this._getDrumKit(m);
+    if (drumKit !== 'none') {
       const eighthDur = barDur / 8;
       const curBeat = Math.floor(utcNow / eighthDur);
-      const nextBeat = curBeat + 1;
-      const beatDelta = nextBeat * eighthDur - utcNow;
-      if (beatDelta <= lookahead && this.lastScheduledBeat < nextBeat) {
+      if (this.lastScheduledBeat < curBeat) {
+        this.lastScheduledBeat = curBeat;
+      }
+      let beatsQueued = 0;
+      let nextBeat = this.lastScheduledBeat + 1;
+      const isSwung = (drumKit === 'gb-boom' || drumKit === 'gb-jazz' || drumKit === 'gb-brush');
+      while (beatsQueued < 24) {
+        const beatDelta = nextBeat * eighthDur - utcNow;
+        if (beatDelta > lookahead) break;
         this.lastScheduledBeat = nextBeat;
+        const beatBarIdx = Math.floor(nextBeat / 8);
         const step = ((nextBeat % 8) + 8) % 8;
-        const swingOff = (m.style === 'lofi' && step % 2 === 1) ? eighthDur * 0.06 : 0;
-        if (m.style === 'lofi') this._scheduleLofiBeat(audioNow + Math.max(0.01, beatDelta) + swingOff, step, m.level);
-        else this._scheduleChipBeat(audioNow + Math.max(0.01, beatDelta), step, m.level);
+        const swingOff = (isSwung && step % 2 === 1) ? eighthDur * (drumKit === 'gb-jazz' ? 0.11 : 0.065) : 0;
+        const is8Bit = stn.bit === 8;
+        this._scheduleHandheldDrum(
+          audioNow + Math.max(0.01, beatDelta) + swingOff,
+          step,
+          beatBarIdx,
+          drumKit,
+          is8Bit,
+          m.level || 0.62
+        );
+        nextBeat += 1;
+        beatsQueued += 1;
       }
     }
   }
@@ -1177,458 +1971,658 @@ export class AetherStationEngine {
     const m = stn.music;
     const root = KEY_ROOT_MIDI[m.key] || 50;
     const isMin = m.mode === 'min';
+    const is8Bit = stn.bit === 8;
     const rng = seededRng(hashSeed(stn.num, barIdx, 17));
-    const gainScale = m.level || 0.6;
+    // Deterministic 16-bar macro-dynamics phrase arc & 4-bar A/B section lift (100% UTC-synced)
+    const phraseLift = 0.86 + 0.28 * Math.sin(((barIdx % 16) / 16) * Math.PI);
+    const sectionB = (Math.floor(barIdx / 4) % 2) === 1;
+    const isTurnaround = (barIdx % 8) === 7;
+    const gainScale = (m.level || 0.6) * phraseLift;
+    // Per-station chord rotation so stations sharing an instrument have distinct progressions!
+    const chordSlot = (barIdx + (stn.num % 4)) % 4;
+    const st = m.style;
 
-    if (m.style === 'guitar') {
-      // Cozy fingerstyle acoustic campfire guitar
+    if (st === 'gb-guitar' || st === 'guitar') {
       const prog = isMin
-        ? [[0, 3, 7, 12, 15], [8, 12, 15, 20, 24], [3, 7, 10, 15, 19], [7, 10, 14, 19, 22]]
-        : [[0, 4, 7, 12, 16], [7, 11, 14, 19, 23], [9, 12, 16, 21, 24], [5, 9, 12, 17, 21]];
-      const chord = prog[barIdx % prog.length];
-      this._playAcousticGuitarBar(time, root, chord, barDur, gainScale, rng);
+        ? (sectionB
+            ? [[5, 8, 12, 17, 20], [3, 7, 10, 15, 19], [8, 12, 15, 20, 24], [7, 10, 14, 19, 22]]
+            : [[0, 3, 7, 12, 15], [8, 12, 15, 20, 24], [3, 7, 10, 15, 19], [7, 10, 14, 19, 22]])
+        : (sectionB
+            ? [[5, 9, 12, 17, 21], [0, 4, 7, 12, 16], [9, 12, 16, 21, 24], [7, 11, 14, 19, 23]]
+            : [[0, 4, 7, 12, 16], [7, 11, 14, 19, 23], [9, 12, 16, 21, 24], [5, 9, 12, 17, 21]]);
+      this._playHandheldGuitarBar(time, root, prog[chordSlot], barDur, gainScale, is8Bit, sectionB, isTurnaround, rng);
       return;
     }
 
-    if (m.style === 'lute') {
-      // RPG medieval / highland plucked harp-lute
+    if (st === 'gb-harp' || st === 'lute') {
       const prog = isMin
-        ? [[0, 7, 12, 15, 19], [10, 14, 17, 22, 26], [8, 12, 15, 20, 24], [7, 10, 14, 19, 22]]
-        : [[0, 7, 12, 16, 19], [5, 9, 12, 17, 21], [7, 11, 14, 19, 23], [0, 7, 14, 16, 21]];
-      const chord = prog[barIdx % prog.length];
-      this._playLuteBar(time, root, chord, barDur, gainScale, rng);
+        ? (sectionB
+            ? [[3, 10, 15, 19, 22], [10, 14, 17, 22, 26], [8, 12, 15, 20, 24], [7, 11, 14, 19, 22]]
+            : [[0, 7, 12, 15, 19], [10, 14, 17, 22, 26], [8, 12, 15, 20, 24], [7, 10, 14, 19, 22]])
+        : (sectionB
+            ? [[9, 12, 16, 21, 24], [5, 9, 12, 17, 21], [7, 11, 14, 19, 23], [0, 7, 12, 16, 19]]
+            : [[0, 7, 12, 16, 19], [5, 9, 12, 17, 21], [7, 11, 14, 19, 23], [0, 7, 14, 16, 21]]);
+      this._playHandheldHarpBar(time, root, prog[chordSlot], barDur, gainScale, is8Bit, sectionB, rng);
       return;
     }
 
-    if (m.style === 'chiptune') {
+    if (st === 'chiptune') {
       const prog = isMin
-        ? [[0, 3, 7, 12], [8, 12, 15, 20], [3, 7, 10, 15], [10, 14, 17, 22]]
-        : [[0, 4, 7, 12], [7, 11, 14, 19], [9, 12, 16, 21], [5, 9, 12, 16]];
-      const chord = prog[barIdx % prog.length];
-      this._playChiptuneBar(time, root, chord, barDur, m.drift, isMin, gainScale, rng);
+        ? (sectionB
+            ? [[5, 8, 12, 17], [3, 7, 10, 15], [8, 12, 15, 20], [7, 10, 14, 19]]
+            : [[0, 3, 7, 12], [8, 12, 15, 20], [3, 7, 10, 15], [10, 14, 17, 22]])
+        : (sectionB
+            ? [[5, 9, 12, 17], [7, 11, 14, 19], [9, 12, 16, 21], [7, 11, 14, 19]]
+            : [[0, 4, 7, 12], [7, 11, 14, 19], [9, 12, 16, 21], [5, 9, 12, 16]]);
+      this._playChiptuneBar(time, root, prog[chordSlot], barDur, m.drift, isMin, gainScale, is8Bit, sectionB, isTurnaround, rng);
       return;
     }
 
-    if (m.style === 'lofi') {
+    if (st === 'gb-lofi' || st === 'lofi') {
       const prog = isMin
-        ? [[0, 3, 7, 10, 14], [5, 8, 12, 15, 19], [8, 12, 15, 19, 22], [7, 10, 14, 17, 22]]
-        : [[0, 4, 7, 11, 14], [9, 12, 16, 19, 23], [2, 5, 9, 12, 16], [7, 12, 14, 17, 21]];
-      const chord = prog[barIdx % prog.length];
-      this._playLofiRhodes(time, root, chord, barDur * 1.04, gainScale, rng);
+        ? (sectionB
+            ? [[3, 7, 10, 14, 17], [8, 12, 15, 19, 22], [5, 8, 12, 15, 19], [7, 10, 14, 17, 22]]
+            : [[0, 3, 7, 10, 14], [5, 8, 12, 15, 19], [8, 12, 15, 19, 22], [7, 10, 14, 17, 22]])
+        : (sectionB
+            ? [[5, 9, 12, 16, 19], [4, 7, 11, 14, 19], [2, 5, 9, 12, 16], [7, 12, 14, 17, 21]]
+            : [[0, 4, 7, 11, 14], [9, 12, 16, 19, 23], [2, 5, 9, 12, 16], [7, 12, 14, 17, 21]]);
+      this._playHandheldLofiBar(time, root, prog[chordSlot], barDur, isMin, gainScale, is8Bit, sectionB, isTurnaround, rng);
       return;
     }
 
-    if (m.style === 'worship') {
-      const prog = [
-        [5, 9, 12, 16, 19],
-        [0, 7, 12, 14, 16],
-        [7, 11, 14, 19, 23],
-        [9, 12, 16, 19, 21]
-      ];
-      const chord = prog[barIdx % prog.length];
-      this._playWorshipPad(time, root, chord, barDur * 1.28, gainScale);
+    if (st === 'gb-jazz') {
+      const prog = isMin
+        ? [[0, 3, 7, 10, 14], [5, 8, 12, 15, 19], [2, 5, 8, 12, 15], [7, 11, 14, 17, 22]]
+        : [[2, 5, 9, 12, 16], [7, 11, 14, 17, 21], [0, 4, 7, 11, 14], [9, 12, 16, 19, 23]];
+      this._playHandheldJazzBar(time, root, prog[chordSlot], barDur, isMin, gainScale, is8Bit, sectionB, rng);
       return;
     }
 
-    if (m.style === 'pads') {
+    if (st === 'gb-musicbox') {
+      const prog = isMin
+        ? [[0, 3, 7, 12], [8, 12, 15, 19], [5, 8, 12, 17], [7, 10, 14, 19]]
+        : [[0, 4, 7, 12], [9, 12, 16, 21], [5, 9, 12, 17], [7, 11, 14, 19]];
+      this._playHandheldMusicBoxBar(time, root, prog[chordSlot], barDur, isMin, gainScale, is8Bit, sectionB, rng);
+      return;
+    }
+
+    if (st === 'gb-flute') {
+      const prog = isMin
+        ? [[0, 7, 12, 15], [8, 12, 15, 20], [5, 12, 15, 19], [7, 10, 14, 19]]
+        : [[0, 7, 12, 16], [5, 9, 12, 17], [9, 12, 16, 21], [7, 11, 14, 19]];
+      this._playHandheldFluteBar(time, root, prog[chordSlot], barDur, isMin, gainScale, is8Bit, sectionB, rng);
+      return;
+    }
+
+    if (st === 'gb-kalimba') {
+      const prog = isMin
+        ? [[0, 3, 7, 10, 12], [5, 8, 12, 15, 17], [8, 12, 15, 19, 20], [7, 10, 14, 17, 19]]
+        : [[0, 4, 7, 9, 12], [5, 9, 12, 14, 17], [7, 11, 14, 16, 19], [9, 12, 16, 19, 21]];
+      this._playHandheldKalimbaBar(time, root, prog[chordSlot], barDur, isMin, gainScale, is8Bit, sectionB, rng);
+      return;
+    }
+
+    if (st === 'gb-brass') {
+      const prog = isMin
+        ? [[0, 7, 12, 15], [10, 14, 17, 22], [8, 12, 15, 19], [7, 11, 14, 19]]
+        : [[0, 7, 12, 16], [7, 11, 14, 19], [5, 9, 12, 17], [0, 7, 14, 19]];
+      this._playHandheldBrassBar(time, root, prog[chordSlot], barDur, isMin, gainScale, is8Bit, sectionB, rng);
+      return;
+    }
+
+    if (st === 'gb-koto') {
+      // Japanese Hirajoshi / In-Sen evocative pentatonic chords
+      const prog = isMin
+        ? [[0, 7, 12, 13, 19], [5, 12, 13, 17, 24], [8, 12, 15, 19, 20], [7, 12, 14, 19, 24]]
+        : [[0, 7, 12, 14, 19], [5, 9, 12, 14, 19], [7, 12, 14, 19, 21], [0, 7, 12, 16, 19]];
+      this._playHandheldKotoBar(time, root, prog[chordSlot], barDur, isMin, gainScale, is8Bit, sectionB, rng);
+      return;
+    }
+
+    if (st === 'gb-organ' || st === 'worship') {
+      const prog = sectionB
+        ? [[9, 12, 16, 19, 21], [5, 9, 12, 16, 19], [0, 7, 12, 14, 16], [7, 11, 14, 19, 23]]
+        : [[5, 9, 12, 16, 19], [0, 7, 12, 14, 16], [7, 11, 14, 19, 23], [9, 12, 16, 19, 21]];
+      this._playHandheldOrganBar(time, root, prog[chordSlot], barDur, gainScale, is8Bit, sectionB, rng);
+      return;
+    }
+
+    if (st === 'gb-bell') {
+      const prog = isMin
+        ? [[0, 7, 12, 15, 19], [8, 12, 15, 19, 24], [5, 12, 15, 19, 22], [7, 14, 19, 22, 26]]
+        : [[0, 7, 14, 16, 19], [5, 12, 14, 17, 21], [9, 12, 16, 19, 23], [7, 11, 14, 19, 23]];
+      this._playHandheldBellBar(time, root, prog[chordSlot], barDur, gainScale, is8Bit, sectionB, rng);
+      return;
+    }
+
+    if (st === 'gb-synth' || st === 'pads') {
       const voicings = isMin
-        ? [[0, 7, 12, 15], [8, 12, 19, 24], [5, 12, 15, 19], [7, 14, 19, 22]]
-        : [[0, 7, 14, 19], [0, 7, 12, 16], [5, 12, 14, 19], [9, 16, 19, 26]];
-      const chord = voicings[barIdx % voicings.length];
-      this._playAmbientDrone(time, root - 12, chord, barDur * 1.38, gainScale);
+        ? (sectionB
+            ? [[3, 10, 15, 19], [8, 12, 19, 24], [5, 12, 15, 19], [7, 14, 19, 22]]
+            : [[0, 7, 12, 15], [8, 12, 19, 24], [5, 12, 15, 19], [7, 14, 19, 22]])
+        : (sectionB
+            ? [[5, 12, 16, 21], [7, 14, 19, 23], [9, 16, 19, 24], [0, 7, 14, 19]]
+            : [[0, 7, 14, 19], [0, 7, 12, 16], [5, 12, 14, 19], [9, 16, 19, 26]]);
+      this._playHandheldSynthBar(time, root - 12, voicings[chordSlot], barDur, gainScale, is8Bit, sectionB, rng);
       return;
     }
 
-    // PIANO: Deterministic sparse felt-piano notes inside this bar
-    const scale = isMin ? PENTA_MIN : PENTA_MAJ;
-    const notesInBar = m.drift === 'MED' ? 4 : m.drift === 'STILL' ? 2 : 3;
-    const step = barDur / notesInBar;
-    for (let i = 0; i < notesInBar; i++) {
-      if (i > 0 && rng() < 0.22) continue;
-      const t = time + i * step + rng() * 0.04;
-      const oct = rng() < 0.25 ? 24 : 12;
-      const deg = scale[Math.floor(rng() * scale.length)];
-      this._playFeltPianoNote(t, root + oct + deg, (0.24 + rng() * 0.12) * gainScale);
-      if (i === 0 || rng() < 0.35) {
-        const bassDeg = rng() < 0.65 ? 0 : 7;
-        this._playFeltPianoNote(t + 0.04, root + bassDeg, 0.16 * gainScale);
+    // Default / gb-piano / piano: Flowing handheld felt/GBA piano
+    this._playHandheldPianoBar(time, root, barIdx, chordSlot, barDur, m.drift, isMin, gainScale, is8Bit, sectionB, rng);
+  }
+
+  // ==========================================================================
+  // 6-KIT AUTHENTIC GAME BOY (8-BIT LFSR) & 16-BIT HANDHELD DRUM TRACK ENGINE
+  // ==========================================================================
+  _scheduleHandheldDrum(time, step, beatBarIdx, kit, is8Bit, gainScale) {
+    const ctx = this.ctx;
+    const noiseBuf = is8Bit ? this.buffers.lfsr : this.buffers.lfsr;
+    const metalBuf = this.buffers.lfsr7;
+
+    const triggerKick = (freqStart, freqEnd, vel, dur) => {
+      const osc = ctx.createOscillator();
+      if (is8Bit) osc.setPeriodicWave(this.waveTri4);
+      else osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freqStart, time);
+      osc.frequency.exponentialRampToValueAtTime(freqEnd, time + dur * 0.65);
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, time);
+      env.gain.linearRampToValueAtTime(vel * gainScale, time + 0.005);
+      env.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+      osc.connect(env); env.connect(this.musicBus);
+      osc.start(time); osc.stop(time + dur + 0.02);
+    };
+
+    const triggerSnare = (buf, freq, Q, vel, dur, sendRev = true) => {
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass'; bp.frequency.value = freq; bp.Q.value = Q;
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(vel * gainScale, time);
+      env.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+      src.connect(bp); bp.connect(env); env.connect(this.musicBus);
+      if (sendRev) env.connect(this.reverbSend);
+      src.start(time, (step * 0.13) % 1.5); src.stop(time + dur + 0.015);
+    };
+
+    const triggerHat = (buf, hpFreq, vel, dur) => {
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass'; hp.frequency.value = hpFreq;
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(vel * gainScale, time);
+      env.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+      src.connect(hp); hp.connect(env); env.connect(this.musicBus);
+      src.start(time, (step * 0.19) % 1.2); src.stop(time + dur + 0.012);
+    };
+
+    // 1. GB-BOOM: Game Boy / 16-bit Lo-Fi Boom-Bap
+    if (kit === 'gb-boom') {
+      const ghost = (step === 3 && beatBarIdx % 2 === 1);
+      if (step === 0 || step === 5 || ghost) {
+        triggerKick(ghost ? 92 : 112, 44, ghost ? 0.14 : 0.27, 0.15);
+      }
+      if (step === 2 || step === 6) {
+        triggerSnare(noiseBuf, is8Bit ? 1950 : 1450, 1.1, 0.088, 0.062, true);
+      }
+      triggerHat(is8Bit ? metalBuf : noiseBuf, step % 2 === 1 ? 4900 : 3900, step % 2 === 1 ? 0.028 : 0.013, step % 2 === 1 ? 0.028 : 0.017);
+      return;
+    }
+
+    // 2. GB-CHIP: Classic DMG/GBC 8-Bit Adventure Drum Track
+    if (kit === 'gb-chip') {
+      if (step === 0 || step === 4 || (step === 7 && beatBarIdx % 2 === 1)) {
+        triggerKick(180, 48, step === 7 ? 0.13 : 0.22, 0.095);
+      }
+      if (step === 2 || step === 6) {
+        triggerSnare(noiseBuf, 2400, 0.9, 0.072, 0.048, false);
+      } else if (step % 2 === 1) {
+        triggerHat(metalBuf, 5200, 0.028, 0.02);
+      }
+      return;
+    }
+
+    // 3. GB-BRUSH: Warm Cozy Acoustic Brush & Soft Thump
+    if (kit === 'gb-brush') {
+      if (step === 0 || (step === 4 && beatBarIdx % 2 === 0)) {
+        triggerKick(82, 42, 0.13, 0.13);
+      }
+      if (step === 2 || step === 6) {
+        triggerSnare(noiseBuf, 1250, 0.8, 0.036, 0.085, true);
+      }
+      if (step % 2 === 1) {
+        triggerHat(noiseBuf, 3600, 0.014, 0.032);
+      }
+      return;
+    }
+
+    // 4. GB-JAZZ: Handheld Swung Ride Cymbal & Soft Wood Rim
+    if (kit === 'gb-jazz') {
+      if (step === 0) triggerKick(86, 46, 0.12, 0.12);
+      // Iconic "spang-a-lang" jazz ride on 0, 2, 3, 4, 6, 7
+      if (step === 0 || step === 2 || step === 3 || step === 4 || step === 6 || step === 7) {
+        const accent = (step === 2 || step === 6);
+        triggerHat(metalBuf, 4400, accent ? 0.032 : 0.018, accent ? 0.055 : 0.028);
+      }
+      if (step === 2 || step === 6) {
+        // Warm woody handheld rim click
+        const rim = ctx.createOscillator();
+        rim.type = 'triangle';
+        rim.frequency.setValueAtTime(760, time);
+        rim.frequency.exponentialRampToValueAtTime(340, time + 0.014);
+        const rEnv = ctx.createGain();
+        rEnv.gain.setValueAtTime(0.055 * gainScale, time);
+        rEnv.gain.exponentialRampToValueAtTime(0.0001, time + 0.02);
+        rim.connect(rEnv); rEnv.connect(this.musicBus);
+        rim.start(time); rim.stop(time + 0.025);
+      }
+      return;
+    }
+
+    // 5. GB-MARCH: Distant Watchtower / Dungeon Frame-Drum Pulse
+    if (kit === 'gb-march') {
+      if (step === 0 || step === 4) {
+        triggerKick(step === 0 ? 104 : 88, 46, step === 0 ? 0.18 : 0.12, 0.17);
+      }
+      if (step === 6 || (step === 7 && beatBarIdx % 4 === 3)) {
+        triggerSnare(noiseBuf, 1150, 1.2, 0.042, 0.055, true);
+      }
+      return;
+    }
+
+    // 6. GB-SHAKER: Cozy Handheld Maraca & Woody Clave Groove
+    if (kit === 'gb-shaker') {
+      triggerHat(noiseBuf, 4600, step % 2 === 0 ? 0.019 : 0.011, 0.024);
+      if (step === 2 || step === 5) {
+        const wood = ctx.createOscillator();
+        wood.setPeriodicWave(this.waveTri4);
+        wood.frequency.value = step === 2 ? 980 : 1180;
+        const wEnv = ctx.createGain();
+        wEnv.gain.setValueAtTime(0.045 * gainScale, time);
+        wEnv.gain.exponentialRampToValueAtTime(0.0001, time + 0.024);
+        wood.connect(wEnv); wEnv.connect(this.musicBus); wEnv.connect(this.reverbSend);
+        wood.start(time); wood.stop(time + 0.03);
       }
     }
   }
 
-  // --------------------------------------------------------------------------
-  // PROCEDURAL INSTRUMENT SYNTHESIZERS
-  // --------------------------------------------------------------------------
-  _playAcousticGuitarBar(time, root, chord, barDur, gainScale, rng) {
+  // ==========================================================================
+  // 14 HANDHELD-RECREATED 8-BIT & 16-BIT INSTRUMENT SYNTHESIZERS
+  // ==========================================================================
+
+  // 1. SIMULATED HANDHELD GUITAR (8-bit Wave-RAM pluck or 16-bit acoustic fingerstyle)
+  _playHandheldGuitarBar(time, root, chord, barDur, gainScale, is8Bit, sectionB, isTurnaround, rng) {
     const ctx = this.ctx;
-    // Wooden acoustic guitar body formant filter
     const body = ctx.createBiquadFilter();
     body.type = 'peaking';
-    body.frequency.value = 185;
+    body.frequency.value = is8Bit ? 240 : 185;
     body.Q.value = 1.4;
     body.gain.value = 4.5;
     body.connect(this.musicBus);
     body.connect(this.reverbSend);
 
-    // Warm Travis-picking pattern (8 eighth-notes per bar)
     const patterns = [
-      [0, 2, 3, 1, 4, 2, 3, 1],
-      [0, 1, 2, 4, 3, 2, 1, 3],
-      [0, 3, 2, 4, 1, 3, 2, 4]
+      [0, 2, 3, 1, 4, 2, 3, 4],
+      [0, 1, 2, 4, 3, 2, 4, 3],
+      [0, 3, 2, 4, 1, 3, 4, 2]
     ];
     const pat = patterns[Math.floor(rng() * patterns.length)];
     const eighth = barDur / 8;
 
-    pat.forEach((ci, step) => {
-      if (step > 0 && rng() < 0.1) return;
-      const t = time + step * eighth + (rng() - 0.5) * 0.012;
-      const midi = root + chord[ci % chord.length];
-      const freq = midiToFreq(midi);
-      const dur = 1.65;
+    // Warm alternating thumb bass on beats 1 & 3
+    [0, 4].forEach((bStep, bIdx) => {
+      const bt = time + bStep * eighth;
+      const bassMidi = root - 12 + (bIdx === 0 ? chord[0] : chord[1]);
+      const bFreq = midiToFreq(bassMidi);
+      const bOsc = ctx.createOscillator();
+      bOsc.setPeriodicWave(this.waveTri4);
+      bOsc.frequency.value = bFreq;
+      const bLp = ctx.createBiquadFilter();
+      bLp.type = 'lowpass';
+      bLp.frequency.setValueAtTime(Math.min(1100, bFreq * 4.2), bt);
+      bLp.frequency.exponentialRampToValueAtTime(220, bt + 0.85);
+      const bEnv = ctx.createGain();
+      const bVel = (bIdx === 0 ? 0.21 : 0.16) * gainScale;
+      bEnv.gain.setValueAtTime(0.0001, bt);
+      bEnv.gain.linearRampToValueAtTime(bVel, bt + 0.01);
+      bEnv.gain.exponentialRampToValueAtTime(0.0001, bt + barDur * 0.56);
+      bOsc.connect(bLp); bLp.connect(bEnv); bEnv.connect(body);
+      bOsc.start(bt); bOsc.stop(bt + barDur * 0.6);
+    });
 
-      // Plucked string: blended triangle + soft sawtooth through fast-decaying LP filter
+    pat.forEach((ci, step) => {
+      if (step > 0 && rng() < 0.03) return;
+      const t = time + step * eighth + (rng() - 0.5) * 0.01;
+      const extraOct = (sectionB && step === 6) ? 12 : 0;
+      const midi = root + chord[ci % chord.length] + extraOct;
+      const freq = midiToFreq(midi);
+      const dur = is8Bit ? 1.35 : 1.85;
+
       const oscA = ctx.createOscillator();
       const oscB = ctx.createOscillator();
-      oscA.type = 'triangle';
-      oscB.type = 'sawtooth';
-      oscA.frequency.value = freq;
-      oscB.frequency.value = freq;
+      if (is8Bit) {
+        oscA.setPeriodicWave(this.wavePluck4);
+        oscB.setPeriodicWave(this.pulse25);
+      } else {
+        oscA.setPeriodicWave(this.wavePluck4);
+        oscB.type = 'sawtooth';
+      }
+
+      if ((step === 3 && rng() < 0.45) || (isTurnaround && step === 7)) {
+        const startFreq = midiToFreq(midi - 2);
+        oscA.frequency.setValueAtTime(startFreq, t);
+        oscA.frequency.exponentialRampToValueAtTime(freq, t + 0.05);
+        oscB.frequency.setValueAtTime(startFreq, t);
+        oscB.frequency.exponentialRampToValueAtTime(freq, t + 0.05);
+      } else {
+        oscA.frequency.value = freq;
+        oscB.frequency.value = freq;
+      }
       oscB.detune.value = 2.5;
 
       const mixB = ctx.createGain();
-      mixB.gain.value = 0.28;
+      mixB.gain.value = is8Bit ? 0.34 : 0.24;
 
       const pluckLP = ctx.createBiquadFilter();
       pluckLP.type = 'lowpass';
-      pluckLP.frequency.setValueAtTime(Math.min(3200, freq * 6.5), t);
+      const bright = step % 2 === 0 ? 6.4 : 5.0;
+      pluckLP.frequency.setValueAtTime(Math.min(3400, freq * bright), t);
       pluckLP.frequency.exponentialRampToValueAtTime(Math.max(380, freq * 1.45), t + 0.55);
 
       const pan = ctx.createStereoPanner();
-      pan.pan.value = (ci - 2) * 0.14;
+      pan.pan.value = (ci - 2) * 0.16;
 
       const env = ctx.createGain();
-      const vel = (step === 0 ? 0.26 : 0.17 + rng() * 0.05) * gainScale;
+      const accent = (step === 0 || step === 4) ? 1.15 : (step % 2 === 1 ? 0.85 : 1.0);
+      const vel = (0.175 + rng() * 0.045) * accent * gainScale;
       env.gain.setValueAtTime(0.0001, t);
-      env.gain.linearRampToValueAtTime(vel, t + 0.009);
-      env.gain.exponentialRampToValueAtTime(vel * 0.36, t + 0.38);
+      env.gain.linearRampToValueAtTime(vel, t + 0.008);
+      env.gain.exponentialRampToValueAtTime(vel * 0.42, t + 0.42);
       env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
-      oscA.connect(pluckLP);
-      oscB.connect(mixB);
-      mixB.connect(pluckLP);
-      pluckLP.connect(pan);
-      pan.connect(env);
-      env.connect(body);
-
+      oscA.connect(pluckLP); oscB.connect(mixB); mixB.connect(pluckLP);
+      pluckLP.connect(pan); pan.connect(env); env.connect(body);
       oscA.start(t); oscB.start(t);
       oscA.stop(t + dur + 0.05); oscB.stop(t + dur + 0.05);
     });
   }
 
-  _playLuteBar(time, root, chord, barDur, gainScale, rng) {
+  // 2. SIMULATED HANDHELD FANTASY HARP / LUTE
+  _playHandheldHarpBar(time, root, chord, barDur, gainScale, is8Bit, sectionB, rng) {
     const ctx = this.ctx;
-    const steps = 6;
+    // Warm sustained bardic drone fifth on beat 1
+    [0, 7].forEach((semi, dIdx) => {
+      const dOsc = ctx.createOscillator();
+      dOsc.setPeriodicWave(this.waveTri4);
+      dOsc.frequency.value = midiToFreq(root - 12 + chord[0] + semi);
+      const dLp = ctx.createBiquadFilter();
+      dLp.type = 'lowpass'; dLp.frequency.value = 760;
+      const dEnv = ctx.createGain();
+      const dPk = (dIdx === 0 ? 0.14 : 0.085) * gainScale;
+      dEnv.gain.setValueAtTime(0.0001, time);
+      dEnv.gain.linearRampToValueAtTime(dPk, time + 0.03);
+      dEnv.gain.exponentialRampToValueAtTime(0.0001, time + barDur * 1.14);
+      dOsc.connect(dLp); dLp.connect(dEnv);
+      dEnv.connect(this.musicBus); dEnv.connect(this.reverbSend);
+      dOsc.start(time); dOsc.stop(time + barDur * 1.18);
+    });
+
+    // Flowing 8-step baroque RPG harp/lute pluck pattern
+    const steps = 8;
     const stepDur = barDur / steps;
+    const order = sectionB ? [0, 2, 4, 3, 2, 4, 1, 3] : [0, 1, 2, 4, 3, 2, 4, 1];
     for (let i = 0; i < steps; i++) {
-      if (i > 0 && rng() < 0.2) continue;
+      if (i > 0 && rng() < 0.05) continue;
       const t = time + i * stepDur;
-      const semi = chord[(i + (rng() < 0.3 ? 1 : 0)) % chord.length];
-      const freq = midiToFreq(root + semi + (i % 3 === 2 ? 12 : 0));
+      const semi = chord[order[i] % chord.length];
+      const liftOct = (i === 3 || i === 6 || (sectionB && i === 7)) ? 12 : 0;
+      const freq = midiToFreq(root + semi + liftOct);
       const dur = 1.9;
 
       const osc = ctx.createOscillator();
-      osc.setPeriodicWave(this.pulse25);
+      osc.setPeriodicWave(is8Bit ? this.pulse25 : this.wavePluck4);
       osc.frequency.value = freq;
 
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(Math.min(2600, freq * 4.5), t);
-      lp.frequency.exponentialRampToValueAtTime(420, t + 0.65);
+      lp.frequency.setValueAtTime(Math.min(3000, freq * 5.0), t);
+      lp.frequency.exponentialRampToValueAtTime(440, t + 0.65);
 
       const pan = ctx.createStereoPanner();
-      pan.pan.value = (rng() * 2 - 1) * 0.4;
+      pan.pan.value = (i % 2 === 0 ? -0.34 : 0.34) + (rng() - 0.5) * 0.14;
 
       const env = ctx.createGain();
-      const vel = (i === 0 ? 0.17 : 0.12) * gainScale;
+      const vel = ((i === 0 || i === 4) ? 0.165 : 0.12 + rng() * 0.03) * gainScale;
       env.gain.setValueAtTime(0.0001, t);
-      env.gain.linearRampToValueAtTime(vel, t + 0.008);
+      env.gain.linearRampToValueAtTime(vel, t + 0.007);
       env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
       osc.connect(lp); lp.connect(pan); pan.connect(env);
-      env.connect(this.musicBus);
-      env.connect(this.reverbSend);
+      env.connect(this.musicBus); env.connect(this.reverbSend);
       osc.start(t); osc.stop(t + dur + 0.05);
     }
   }
 
-  _playChiptuneBar(time, root, intervals, barDur, drift, isMin, gainScale, rng) {
+  // 3. CLASSIC 8-BIT DMG/NES 4-CHANNEL ADVENTURE CHIPTUNE
+  _playChiptuneBar(time, root, intervals, barDur, drift, isMin, gainScale, is8Bit, sectionB, isTurnaround, rng) {
     const ctx = this.ctx;
     const chipBus = ctx.createBiquadFilter();
     chipBus.type = 'lowpass';
-    chipBus.frequency.value = 3800;
+    chipBus.frequency.value = is8Bit ? 4200 : 3700;
     chipBus.connect(this.musicBus);
     chipBus.connect(this.delaySend);
 
-    // 1. NES Triangle Bassline
-    const bassNotes = drift === 'STILL' ? [0] : [0, 0, 7, 0];
+    // 1. Driving 8-step bouncy DMG Wave-RAM Triangle Bassline
+    const bassNotes = drift === 'STILL'
+      ? [0, 7, 0, 5]
+      : (isTurnaround ? [0, 0, 7, 5, 7, 10, 12, 7] : [0, 0, 7, 5, 0, 12, 7, 5]);
     const bassStep = barDur / bassNotes.length;
     bassNotes.forEach((off, idx) => {
       const t = time + idx * bassStep;
       const osc = ctx.createOscillator();
-      osc.type = 'triangle';
+      osc.setPeriodicWave(this.waveTri4);
       osc.frequency.value = midiToFreq(root - 12 + intervals[0] + off);
       const env = ctx.createGain();
+      const pk = (idx % 2 === 0 ? 0.24 : 0.19) * gainScale;
       env.gain.setValueAtTime(0.0001, t);
-      env.gain.linearRampToValueAtTime(0.24 * gainScale, t + 0.012);
-      env.gain.setValueAtTime(0.2 * gainScale, t + bassStep * 0.72);
+      env.gain.linearRampToValueAtTime(pk, t + 0.009);
+      env.gain.setValueAtTime(pk * 0.85, t + bassStep * 0.7);
       env.gain.exponentialRampToValueAtTime(0.0001, t + bassStep * 0.96);
       osc.connect(env); env.connect(chipBus);
       osc.start(t); osc.stop(t + bassStep);
     });
 
-    // 2. 25% Duty Pulse Chiptune Arpeggio
-    const arpSteps = drift === 'STILL' ? 4 : drift === 'SLOW' ? 8 : 16;
+    // 2. Sparkling continuous 25% Duty Pulse Chiptune Arpeggio
+    const arpSteps = drift === 'STILL' ? 8 : 16;
     const stepDur = barDur / arpSteps;
     for (let i = 0; i < arpSteps; i++) {
       const t = time + i * stepDur;
-      const semi = intervals[i % intervals.length];
+      const idx = sectionB ? ((i * 3) % intervals.length) : (i % intervals.length);
+      const semi = intervals[idx];
       const osc = ctx.createOscillator();
       osc.setPeriodicWave(this.pulse25);
       osc.frequency.value = midiToFreq(root + semi + (i % 8 >= 4 ? 12 : 0));
       const pan = ctx.createStereoPanner();
-      pan.pan.value = i % 2 === 0 ? -0.32 : 0.32;
+      pan.pan.value = i % 2 === 0 ? -0.34 : 0.34;
       const env = ctx.createGain();
-      const peak = (drift === 'STILL' ? 0.095 : 0.105) * gainScale;
+      const peak = (drift === 'STILL' ? 0.085 : (i % 4 === 0 ? 0.105 : 0.084)) * gainScale;
       env.gain.setValueAtTime(0.0001, t);
-      env.gain.linearRampToValueAtTime(peak, t + (drift === 'STILL' ? 0.08 : 0.008));
-      env.gain.exponentialRampToValueAtTime(0.0001, t + stepDur * (drift === 'STILL' ? 1.15 : 0.85));
+      env.gain.linearRampToValueAtTime(peak, t + (drift === 'STILL' ? 0.025 : 0.006));
+      env.gain.exponentialRampToValueAtTime(0.0001, t + stepDur * (drift === 'STILL' ? 1.15 : 0.88));
       osc.connect(pan); pan.connect(env); env.connect(chipBus);
       if (drift === 'STILL') env.connect(this.reverbSend);
       osc.start(t); osc.stop(t + stepDur * 1.2 + 0.04);
     }
 
-    // 3. 12.5% Duty Pulse Pentatonic Lead
+    // 3. Active, melodic 12.5% Duty Pulse Pentatonic Lead (6-8 notes/bar)
     const scale = isMin ? PENTA_MIN : PENTA_MAJ;
-    const leadCount = drift === 'STILL' ? 2 : drift === 'SLOW' ? 3 : 4;
+    const leadCount = drift === 'STILL' ? 4 : drift === 'SLOW' ? 6 : 8;
     const leadStep = barDur / leadCount;
+    let degIdx = Math.floor(rng() * scale.length);
     for (let i = 0; i < leadCount; i++) {
-      if (rng() < 0.26) continue;
+      if (i > 0 && rng() < 0.14) continue;
       const t = time + i * leadStep;
-      const deg = scale[Math.floor(rng() * scale.length)];
+      const delta = rng() < 0.48 ? 1 : (rng() < 0.82 ? -1 : 2);
+      degIdx = ((degIdx + delta) % scale.length + scale.length) % scale.length;
+      const deg = scale[degIdx];
+      const oct = (sectionB && i >= leadCount / 2) ? 24 : (rng() < 0.35 ? 24 : 12);
       const osc = ctx.createOscillator();
       osc.setPeriodicWave(this.pulse125);
-      osc.frequency.value = midiToFreq(root + 24 + deg);
+      osc.frequency.value = midiToFreq(root + oct + deg);
       const env = ctx.createGain();
+      const contour = 0.8 + 0.3 * Math.sin(((i + 0.5) / leadCount) * Math.PI);
       env.gain.setValueAtTime(0.0001, t);
-      env.gain.linearRampToValueAtTime(0.085 * gainScale, t + 0.01);
-      env.gain.exponentialRampToValueAtTime(0.0001, t + leadStep * 0.78);
+      env.gain.linearRampToValueAtTime(0.092 * contour * gainScale, t + 0.008);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + leadStep * 0.86);
       osc.connect(env); env.connect(chipBus); env.connect(this.reverbSend);
-      osc.start(t); osc.stop(t + leadStep * 0.85);
+      osc.start(t); osc.stop(t + leadStep * 0.92);
     }
   }
 
-  _scheduleChipBeat(time, step, gainScale) {
+  // 4. HANDHELD LO-FI RHODES & GAME BOY SUB-BASS
+  _playHandheldLofiBar(time, root, intervals, barDur, isMin, gainScale, is8Bit, sectionB, isTurnaround, rng) {
     const ctx = this.ctx;
-    if (step === 0 || step === 4) {
-      const osc = ctx.createOscillator();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(160, time);
-      osc.frequency.exponentialRampToValueAtTime(48, time + 0.075);
-      const env = ctx.createGain();
-      env.gain.setValueAtTime(0.2 * gainScale, time);
-      env.gain.exponentialRampToValueAtTime(0.0001, time + 0.09);
-      osc.connect(env); env.connect(this.musicBus);
-      osc.start(time); osc.stop(time + 0.1);
-    }
-    if (step === 2 || step === 6) {
-      const src = ctx.createBufferSource();
-      src.buffer = this.buffers.impulse;
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 1.0;
-      const env = ctx.createGain();
-      env.gain.setValueAtTime(0.06 * gainScale, time);
-      env.gain.exponentialRampToValueAtTime(0.0001, time + 0.042);
-      src.connect(bp); bp.connect(env); env.connect(this.musicBus);
-      src.start(time); src.stop(time + 0.048);
-    } else if (step % 2 === 1) {
-      const src = ctx.createBufferSource();
-      src.buffer = this.buffers.impulse;
-      const hp = ctx.createBiquadFilter();
-      hp.type = 'highpass'; hp.frequency.value = 5400;
-      const env = ctx.createGain();
-      env.gain.setValueAtTime(0.02 * gainScale, time);
-      env.gain.exponentialRampToValueAtTime(0.0001, time + 0.016);
-      src.connect(hp); hp.connect(env); env.connect(this.musicBus);
-      src.start(time); src.stop(time + 0.02);
-    }
-  }
 
-  _playLofiRhodes(time, root, intervals, dur, gainScale, rng) {
-    const ctx = this.ctx;
-    intervals.forEach((semi, idx) => {
-      const t = time + idx * 0.028;
-      const freq = midiToFreq(root + semi);
-      const osc = ctx.createOscillator();
-      osc.type = 'sine';
-      osc.frequency.value = freq;
-      osc.detune.value = (rng() - 0.5) * 8;
+    const strikeChord = (startTime, notes, dur, velMult) => {
+      notes.forEach((semi, idx) => {
+        const t = startTime + idx * 0.022;
+        const freq = midiToFreq(root + semi);
+        const osc = ctx.createOscillator();
+        osc.setPeriodicWave(is8Bit ? this.waveRhodes4 : this.waveRhodes4);
+        osc.frequency.value = freq;
+        osc.detune.value = (rng() - 0.5) * 8;
 
-      const tine = ctx.createOscillator();
-      tine.type = 'triangle';
-      tine.frequency.value = freq * 2;
-      const tG = ctx.createGain();
-      tG.gain.setValueAtTime(0.075 * gainScale, t);
-      tG.gain.exponentialRampToValueAtTime(0.0001, t + 0.52);
+        const tine = ctx.createOscillator();
+        tine.setPeriodicWave(is8Bit ? this.pulse25 : this.waveTri4);
+        tine.frequency.value = freq * 2;
+        const tG = ctx.createGain();
+        tG.gain.setValueAtTime(0.068 * velMult * gainScale, t);
+        tG.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
 
-      const env = ctx.createGain();
-      const peak = (idx === 0 ? 0.2 : 0.12) * gainScale;
-      env.gain.setValueAtTime(0.0001, t);
-      env.gain.linearRampToValueAtTime(peak, t + 0.022);
-      env.gain.exponentialRampToValueAtTime(peak * 0.45, t + dur * 0.55);
-      env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        const env = ctx.createGain();
+        const peak = (idx === 0 ? 0.18 : 0.11) * velMult * gainScale;
+        env.gain.setValueAtTime(0.0001, t);
+        env.gain.linearRampToValueAtTime(peak, t + 0.016);
+        env.gain.exponentialRampToValueAtTime(peak * 0.48, t + dur * 0.55);
+        env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
-      osc.connect(env); tine.connect(tG); tG.connect(env); env.connect(this.wobbleSend);
-      osc.start(t); tine.start(t);
-      osc.stop(t + dur + 0.08); tine.stop(t + 0.58);
+        osc.connect(env); tine.connect(tG); tG.connect(env); env.connect(this.wobbleSend);
+        osc.start(t); tine.start(t);
+        osc.stop(t + dur + 0.08); tine.stop(t + 0.48);
+      });
+    };
+
+    // Beat 1 full Rhodes chord + syncopated mid-bar comping hit
+    strikeChord(time, intervals, barDur * 0.72, 1.0);
+    const compOffset = (sectionB || rng() < 0.55) ? barDur * 0.625 : barDur * 0.5;
+    strikeChord(time + compOffset, intervals.slice(1), barDur * 0.56, 0.78);
+
+    // Warm rhythmic handheld bassline
+    const bassSeq = [
+      { pos: 0.0, off: intervals[0], dur: barDur * 0.55, vel: 0.24 },
+      { pos: 0.625, off: intervals[0] + (isTurnaround ? 5 : 7), dur: barDur * 0.26, vel: 0.17 },
+      { pos: 0.875, off: intervals[0] + (isTurnaround ? 2 : 0), dur: barDur * 0.18, vel: 0.15 }
+    ];
+    bassSeq.forEach((b) => {
+      const bt = time + b.pos * barDur;
+      const bOsc = ctx.createOscillator();
+      if (is8Bit) bOsc.setPeriodicWave(this.waveTri4);
+      else bOsc.type = 'sine';
+      bOsc.frequency.value = midiToFreq(root - 12 + b.off);
+      const bEnv = ctx.createGain();
+      bEnv.gain.setValueAtTime(0.0001, bt);
+      bEnv.gain.linearRampToValueAtTime(b.vel * gainScale, bt + 0.015);
+      bEnv.gain.exponentialRampToValueAtTime(0.0001, bt + b.dur);
+      bOsc.connect(bEnv); bEnv.connect(this.musicBus);
+      bOsc.start(bt); bOsc.stop(bt + b.dur + 0.04);
+    });
+
+    // Silky pentatonic Rhodes top-melody sparkles
+    const scale = isMin ? PENTA_MIN : PENTA_MAJ;
+    const melSlots = sectionB ? [0.25, 0.375, 0.625, 0.875] : [0.25, 0.5, 0.75];
+    let degIdx = Math.floor(rng() * scale.length);
+    melSlots.forEach((slot, mIdx) => {
+      if (mIdx > 0 && rng() < 0.18) return;
+      const mt = time + slot * barDur + rng() * 0.015;
+      degIdx = ((degIdx + (rng() < 0.5 ? 1 : -1)) % scale.length + scale.length) % scale.length;
+      const freq = midiToFreq(root + 24 + scale[degIdx]);
+      const mOsc = ctx.createOscillator();
+      mOsc.setPeriodicWave(is8Bit ? this.pulse125 : this.waveRhodes4);
+      mOsc.frequency.value = freq;
+      const mEnv = ctx.createGain();
+      const mVel = (0.095 + rng() * 0.035) * gainScale;
+      const mDur = barDur * 0.38;
+      mEnv.gain.setValueAtTime(0.0001, mt);
+      mEnv.gain.linearRampToValueAtTime(mVel, mt + 0.012);
+      mEnv.gain.exponentialRampToValueAtTime(0.0001, mt + mDur);
+      mOsc.connect(mEnv); mEnv.connect(this.wobbleSend); mEnv.connect(this.delaySend);
+      mOsc.start(mt); mOsc.stop(mt + mDur + 0.05);
     });
   }
 
-  _scheduleLofiBeat(time, step, gainScale) {
-    const ctx = this.ctx;
-    if (step === 0 || step === 5) {
-      const osc = ctx.createOscillator();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(96, time);
-      osc.frequency.exponentialRampToValueAtTime(44, time + 0.11);
-      const env = ctx.createGain();
-      env.gain.setValueAtTime(0.0001, time);
-      env.gain.linearRampToValueAtTime(0.26 * gainScale, time + 0.006);
-      env.gain.exponentialRampToValueAtTime(0.0001, time + 0.16);
-      osc.connect(env); env.connect(this.musicBus);
-      osc.start(time); osc.stop(time + 0.18);
+  // 5. SIMULATED HANDHELD FELT / GBA PIANO
+  _playHandheldPianoBar(time, root, barIdx, chordSlot, barDur, drift, isMin, gainScale, is8Bit, sectionB, rng) {
+    const scale = isMin ? PENTA_MIN : PENTA_MAJ;
+    const progRoots = isMin ? [0, 8, 5, 7] : [0, 5, 9, 7];
+    const barRoot = progRoots[chordSlot];
+    const lhPattern = isMin ? [0, 7, 12, 15] : [0, 7, 12, 16];
+    const notesInBar = drift === 'MED' ? 8 : drift === 'STILL' ? 4 : 6;
+    const step = barDur / notesInBar;
+
+    // Continuous rolling left-hand accompaniment
+    const lhSteps = drift === 'STILL' ? 2 : 4;
+    const lhDur = barDur / lhSteps;
+    for (let j = 0; j < lhSteps; j++) {
+      const lt = time + j * lhDur + rng() * 0.015;
+      const semi = barRoot + lhPattern[j % lhPattern.length];
+      const vel = (j === 0 ? 0.19 : 0.125 + rng() * 0.03) * gainScale;
+      this._playFeltPianoNote(lt, root + semi, vel, 2.7, is8Bit);
     }
-    if (step === 2 || step === 6) {
-      const src = ctx.createBufferSource();
-      src.buffer = this.buffers.impulse;
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = 1.1;
-      const env = ctx.createGain();
-      env.gain.setValueAtTime(0.08 * gainScale, time);
-      env.gain.exponentialRampToValueAtTime(0.0001, time + 0.055);
-      src.connect(bp); bp.connect(env); env.connect(this.musicBus); env.connect(this.reverbSend);
-      src.start(time); src.stop(time + 0.06);
-    }
-    if (step % 2 === 1) {
-      const src = ctx.createBufferSource();
-      src.buffer = this.buffers.impulse;
-      const hp = ctx.createBiquadFilter();
-      hp.type = 'highpass'; hp.frequency.value = 4800;
-      const env = ctx.createGain();
-      env.gain.setValueAtTime(0.022 * gainScale, time);
-      env.gain.exponentialRampToValueAtTime(0.0001, time + 0.022);
-      src.connect(hp); hp.connect(env); env.connect(this.musicBus);
-      src.start(time); src.stop(time + 0.028);
+
+    // Expressive contoured right-hand melody
+    let scaleIdx = Math.floor(rng() * scale.length);
+    for (let i = 0; i < notesInBar; i++) {
+      if (i > 0 && rng() < 0.08) continue;
+      const t = time + i * step + rng() * 0.02;
+      const move = rng() < 0.45 ? 1 : (rng() < 0.8 ? -1 : 2);
+      scaleIdx = ((scaleIdx + move) % scale.length + scale.length) % scale.length;
+      const oct = (sectionB && i >= notesInBar / 2 && rng() < 0.45) || rng() < 0.22 ? 24 : 12;
+      const deg = scale[scaleIdx];
+      const contour = 0.78 + 0.34 * Math.sin(((i + 0.5) / notesInBar) * Math.PI);
+      const vel = (0.19 + rng() * 0.08) * contour * gainScale;
+      this._playFeltPianoNote(t, root + oct + deg, vel, 2.3, is8Bit);
     }
   }
 
-  _playWorshipPad(time, root, intervals, dur, gainScale) {
-    const ctx = this.ctx;
-    const bus = ctx.createGain();
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(480, time);
-    lp.frequency.linearRampToValueAtTime(1850, time + dur * 0.45);
-    lp.frequency.linearRampToValueAtTime(580, time + dur);
-
-    bus.gain.setValueAtTime(0.0001, time);
-    bus.gain.linearRampToValueAtTime(0.24 * gainScale, time + dur * 0.34);
-    bus.gain.setValueAtTime(0.24 * gainScale, time + dur * 0.62);
-    bus.gain.exponentialRampToValueAtTime(0.0001, time + dur);
-
-    bus.connect(lp); lp.connect(this.musicBus); lp.connect(this.reverbSend);
-
-    intervals.forEach((semi, idx) => {
-      const osc = ctx.createOscillator();
-      osc.type = idx === 0 ? 'triangle' : 'sawtooth';
-      osc.frequency.value = midiToFreq(root + semi);
-      osc.detune.value = (idx % 2 === 0 ? 1 : -1) * (4 + idx * 1.5);
-      const g = ctx.createGain();
-      g.gain.value = idx === 0 ? 0.28 : 0.14;
-      osc.connect(g); g.connect(bus);
-      osc.start(time); osc.stop(time + dur + 0.1);
-    });
-
-    const sh = ctx.createOscillator();
-    sh.type = 'sine';
-    sh.frequency.value = midiToFreq(root + intervals[intervals.length - 1] + 12);
-    const sEnv = ctx.createGain();
-    sEnv.gain.setValueAtTime(0.0001, time + dur * 0.15);
-    sEnv.gain.linearRampToValueAtTime(0.06 * gainScale, time + dur * 0.55);
-    sEnv.gain.exponentialRampToValueAtTime(0.0001, time + dur);
-    sh.connect(sEnv); sEnv.connect(this.reverbSend);
-    sh.start(time + dur * 0.1); sh.stop(time + dur + 0.1);
-  }
-
-  _playAmbientDrone(time, root, intervals, dur, gainScale) {
-    const ctx = this.ctx;
-    intervals.forEach((semi, idx) => {
-      const freq = midiToFreq(root + semi);
-      const a = ctx.createOscillator();
-      const b = ctx.createOscillator();
-      a.type = 'triangle'; b.type = 'sine';
-      a.frequency.value = freq; b.frequency.value = freq * 1.003;
-
-      const lp = ctx.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(320, time);
-      lp.frequency.linearRampToValueAtTime(1320, time + dur * 0.5);
-      lp.frequency.linearRampToValueAtTime(360, time + dur);
-
-      const pan = ctx.createStereoPanner();
-      pan.pan.value = (idx % 2 === 0 ? -0.45 : 0.45) * (0.4 + idx * 0.15);
-
-      const env = ctx.createGain();
-      const pk = (idx === 0 ? 0.16 : 0.095) * gainScale;
-      env.gain.setValueAtTime(0.0001, time);
-      env.gain.linearRampToValueAtTime(pk, time + dur * 0.38);
-      env.gain.linearRampToValueAtTime(pk * 0.85, time + dur * 0.65);
-      env.gain.exponentialRampToValueAtTime(0.0001, time + dur);
-
-      a.connect(lp); b.connect(lp); lp.connect(pan); pan.connect(env);
-      env.connect(this.musicBus); env.connect(this.reverbSend);
-      a.start(time); b.start(time);
-      a.stop(time + dur + 0.15); b.stop(time + dur + 0.15);
-    });
-  }
-
-  _playFeltPianoNote(time, midi, vel) {
+  _playFeltPianoNote(time, midi, vel, dur = 2.8, is8Bit = false) {
     const ctx = this.ctx;
     const freq = midiToFreq(midi);
-    const dur = 3.5;
 
     const o1 = ctx.createOscillator();
-    o1.type = 'triangle';
+    o1.setPeriodicWave(this.wavePiano4);
     o1.frequency.value = freq;
 
     const o2 = ctx.createOscillator();
-    o2.type = 'sine';
+    o2.setPeriodicWave(is8Bit ? this.pulse125 : this.waveTri4);
     o2.frequency.value = freq * 2;
     const h2 = ctx.createGain();
-    h2.gain.setValueAtTime(0.2, time);
-    h2.gain.exponentialRampToValueAtTime(0.001, time + 1.0);
+    h2.gain.setValueAtTime(is8Bit ? 0.24 : 0.18, time);
+    h2.gain.exponentialRampToValueAtTime(0.001, time + 0.75);
 
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(Math.min(3100, freq * 4.2), time);
-    lp.frequency.exponentialRampToValueAtTime(Math.max(400, freq * 1.35), time + 1.7);
+    lp.frequency.setValueAtTime(Math.min(3400, freq * 4.5), time);
+    lp.frequency.exponentialRampToValueAtTime(Math.max(420, freq * 1.4), time + 1.4);
 
     const pan = ctx.createStereoPanner();
     pan.pan.value = clamp(((midi - 60) / 24) * 0.55, -0.6, 0.6);
 
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, time);
-    env.gain.linearRampToValueAtTime(vel, time + 0.018);
-    env.gain.exponentialRampToValueAtTime(vel * 0.32, time + 0.85);
+    env.gain.linearRampToValueAtTime(vel, time + 0.012);
+    env.gain.exponentialRampToValueAtTime(vel * 0.36, time + 0.72);
     env.gain.exponentialRampToValueAtTime(0.0001, time + dur);
 
     o1.connect(lp); o2.connect(h2); h2.connect(lp);
@@ -1636,6 +2630,456 @@ export class AetherStationEngine {
     env.connect(this.musicBus); env.connect(this.delaySend); env.connect(this.reverbSend);
     o1.start(time); o2.start(time);
     o1.stop(time + dur + 0.1); o2.stop(time + dur + 0.1);
+  }
+
+  // 6. HANDHELD MUSIC BOX / CELESTA (Save Rooms & Cartridge Lullabies)
+  _playHandheldMusicBoxBar(time, root, chord, barDur, isMin, gainScale, is8Bit, sectionB, rng) {
+    const ctx = this.ctx;
+    // Soft warm sub-triangle lullaby bass on beats 1 & 3
+    [0, 0.5].forEach((pos, idx) => {
+      const bt = time + pos * barDur;
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(this.waveTri4);
+      osc.frequency.value = midiToFreq(root - 12 + chord[idx === 0 ? 0 : 2]);
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, bt);
+      env.gain.linearRampToValueAtTime(0.15 * gainScale, bt + 0.025);
+      env.gain.exponentialRampToValueAtTime(0.0001, bt + barDur * 0.55);
+      osc.connect(env); env.connect(this.musicBus); env.connect(this.reverbSend);
+      osc.start(bt); osc.stop(bt + barDur * 0.6);
+    });
+
+    // Twinkling 8-step stereo music-box tines
+    const steps = 8;
+    const stepDur = barDur / steps;
+    const scale = isMin ? PENTA_MIN : PENTA_MAJ;
+    for (let i = 0; i < steps; i++) {
+      if (i > 0 && rng() < 0.08) continue;
+      const t = time + i * stepDur;
+      const useMel = (i % 2 === 1 && rng() < 0.65);
+      const semi = useMel ? scale[Math.floor(rng() * scale.length)] : chord[i % chord.length];
+      const freq = midiToFreq(root + 24 + semi + (sectionB && i >= 6 ? 12 : 0));
+
+      const tine = ctx.createOscillator();
+      tine.setPeriodicWave(is8Bit ? this.pulse125 : this.waveRhodes4);
+      tine.frequency.value = freq;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = 3800;
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = (i % 2 === 0 ? -0.45 : 0.45);
+      const env = ctx.createGain();
+      const pk = (i % 2 === 0 ? 0.125 : 0.095) * gainScale;
+      env.gain.setValueAtTime(0.0001, t);
+      env.gain.linearRampToValueAtTime(pk, t + 0.006);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 1.55);
+
+      tine.connect(lp); lp.connect(pan); pan.connect(env);
+      env.connect(this.musicBus); env.connect(this.delaySend); env.connect(this.reverbSend);
+      tine.start(t); tine.stop(t + 1.65);
+    }
+  }
+
+  // 7. HANDHELD OCARINA / WOODEN FLUTE + HARP ACCOMPANIMENT
+  _playHandheldFluteBar(time, root, chord, barDur, isMin, gainScale, is8Bit, sectionB, rng) {
+    const ctx = this.ctx;
+    // Soft plucked harp pulse underneath (4 beats/bar, zero dead space)
+    for (let i = 0; i < 4; i++) {
+      const ht = time + (i / 4) * barDur;
+      const hOsc = ctx.createOscillator();
+      hOsc.setPeriodicWave(this.wavePluck4);
+      hOsc.frequency.value = midiToFreq(root + chord[i % chord.length]);
+      const hLp = ctx.createBiquadFilter();
+      hLp.type = 'lowpass'; hLp.frequency.value = 1450;
+      const hEnv = ctx.createGain();
+      hEnv.gain.setValueAtTime(0.0001, ht);
+      hEnv.gain.linearRampToValueAtTime(0.115 * gainScale, ht + 0.01);
+      hEnv.gain.exponentialRampToValueAtTime(0.0001, ht + barDur * 0.55);
+      hOsc.connect(hLp); hLp.connect(hEnv);
+      hEnv.connect(this.musicBus); hEnv.connect(this.reverbSend);
+      hOsc.start(ht); hOsc.stop(ht + barDur * 0.6);
+    }
+
+    // Expressive hollow handheld flute / ocarina phrase with gentle vibrato
+    const scale = isMin ? PENTA_MIN : PENTA_MAJ;
+    const notes = sectionB ? 5 : 4;
+    const nDur = barDur / notes;
+    let sIdx = Math.floor(rng() * scale.length);
+    for (let i = 0; i < notes; i++) {
+      if (i > 0 && rng() < 0.12) continue;
+      const ft = time + i * nDur;
+      sIdx = ((sIdx + (rng() < 0.55 ? 1 : -1)) % scale.length + scale.length) % scale.length;
+      const freq = midiToFreq(root + 24 + scale[sIdx]);
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(is8Bit ? this.pulse50 : this.waveTri4);
+      osc.frequency.value = freq;
+
+      // Subtle 5.2 Hz vibrato LFO
+      const vib = ctx.createOscillator();
+      vib.frequency.value = 5.2;
+      const vG = ctx.createGain();
+      vG.gain.value = freq * 0.008;
+      vib.connect(vG); vG.connect(osc.frequency);
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = is8Bit ? 2200 : 1850;
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = Math.sin(i * 1.1) * 0.35;
+      const env = ctx.createGain();
+      const pk = (0.14 + rng() * 0.03) * gainScale;
+      env.gain.setValueAtTime(0.0001, ft);
+      env.gain.linearRampToValueAtTime(pk, ft + 0.065);
+      env.gain.setValueAtTime(pk * 0.85, ft + nDur * 0.72);
+      env.gain.exponentialRampToValueAtTime(0.0001, ft + nDur * 1.12);
+
+      osc.connect(lp); lp.connect(pan); pan.connect(env);
+      env.connect(this.musicBus); env.connect(this.delaySend); env.connect(this.reverbSend);
+      osc.start(ft); vib.start(ft);
+      osc.stop(ft + nDur * 1.2); vib.stop(ft + nDur * 1.2);
+    }
+  }
+
+  // 8. HANDHELD KALIMBA / MARIMBA (Bouncy Cozy Polyrhythmic Thumb-Piano)
+  _playHandheldKalimbaBar(time, root, chord, barDur, isMin, gainScale, is8Bit, sectionB, rng) {
+    const ctx = this.ctx;
+    // Warm resonant marimba bass on 1, 2.5, 4
+    [0, 0.375, 0.75].forEach((pos, idx) => {
+      const bt = time + pos * barDur;
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(this.waveTri4);
+      osc.frequency.value = midiToFreq(root - 12 + chord[idx % 2]);
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, bt);
+      env.gain.linearRampToValueAtTime(0.21 * gainScale, bt + 0.008);
+      env.gain.exponentialRampToValueAtTime(0.0001, bt + 0.45);
+      osc.connect(env); env.connect(this.musicBus); env.connect(this.reverbSend);
+      osc.start(bt); osc.stop(bt + 0.5);
+    });
+
+    // 8-step bouncy wooden thumb-piano notes
+    const steps = 8;
+    const stepDur = barDur / steps;
+    const pat = sectionB ? [0, 3, 2, 4, 1, 4, 3, 2] : [0, 2, 1, 3, 4, 2, 3, 1];
+    for (let i = 0; i < steps; i++) {
+      if (i > 0 && rng() < 0.08) continue;
+      const kt = time + i * stepDur;
+      const semi = chord[pat[i] % chord.length];
+      const freq = midiToFreq(root + 12 + semi + (i % 4 === 3 ? 12 : 0));
+
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(is8Bit ? this.waveTri4 : this.waveRhodes4);
+      osc.frequency.value = freq;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'lowpass'; bp.frequency.value = Math.min(2900, freq * 3.6);
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = (i % 2 === 0 ? -0.4 : 0.4);
+      const env = ctx.createGain();
+      const pk = (i % 3 === 0 ? 0.175 : 0.125) * gainScale;
+      env.gain.setValueAtTime(0.0001, kt);
+      env.gain.linearRampToValueAtTime(pk, kt + 0.006);
+      env.gain.exponentialRampToValueAtTime(0.0001, kt + 0.65);
+
+      osc.connect(bp); bp.connect(pan); pan.connect(env);
+      env.connect(this.musicBus); env.connect(this.delaySend); env.connect(this.reverbSend);
+      osc.start(kt); osc.stop(kt + 0.72);
+    }
+  }
+
+  // 9. HANDHELD MIDNIGHT JAZZ (Walking Upright Bass + Tremolo Vibraphone)
+  _playHandheldJazzBar(time, root, chord, barDur, isMin, gainScale, is8Bit, sectionB, rng) {
+    const ctx = this.ctx;
+    // 1. Walking quarter-note upright bass (4 distinct bass steps per bar!)
+    const walk = [chord[0], chord[1], chord[2], chord[2] + (rng() < 0.5 ? 2 : -1)];
+    const qDur = barDur / 4;
+    walk.forEach((semi, idx) => {
+      const bt = time + idx * qDur;
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(this.waveTri4);
+      osc.frequency.value = midiToFreq(root - 12 + semi);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = 460;
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, bt);
+      env.gain.linearRampToValueAtTime(0.24 * gainScale, bt + 0.015);
+      env.gain.exponentialRampToValueAtTime(0.0001, bt + qDur * 0.92);
+      osc.connect(lp); lp.connect(env); env.connect(this.musicBus);
+      osc.start(bt); osc.stop(bt + qDur);
+    });
+
+    // 2. Shimmering handheld Vibraphone comping chords on beats 1 & 2.5
+    [0, 0.625].forEach((pos, cIdx) => {
+      const ct = time + pos * barDur;
+      const dur = cIdx === 0 ? barDur * 0.64 : barDur * 0.5;
+      const notes = cIdx === 0 ? chord : chord.slice(1);
+      notes.forEach((semi, nIdx) => {
+        const t = ct + nIdx * 0.018;
+        const osc = ctx.createOscillator();
+        osc.setPeriodicWave(is8Bit ? this.pulse25 : this.waveRhodes4);
+        osc.frequency.value = midiToFreq(root + semi);
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass'; lp.frequency.value = 2300;
+        const env = ctx.createGain();
+        const pk = (nIdx === 0 ? 0.14 : 0.095) * (cIdx === 0 ? 1.0 : 0.8) * gainScale;
+        env.gain.setValueAtTime(0.0001, t);
+        env.gain.linearRampToValueAtTime(pk, t + 0.012);
+        env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        osc.connect(lp); lp.connect(env);
+        env.connect(this.wobbleSend); env.connect(this.reverbSend);
+        osc.start(t); osc.stop(t + dur + 0.06);
+      });
+    });
+
+    // 3. Cool swung vibraphone / Rhodes jazz lick (3-4 notes weaving across the bar)
+    const scale = isMin ? PENTA_MIN : PENTA_MAJ;
+    const lickSlots = sectionB ? [0.16, 0.38, 0.62, 0.84] : [0.25, 0.54, 0.82];
+    let degIdx = Math.floor(rng() * scale.length);
+    lickSlots.forEach((pos) => {
+      if (rng() < 0.16) return;
+      const lt = time + pos * barDur;
+      degIdx = ((degIdx + (rng() < 0.55 ? 1 : -1)) % scale.length + scale.length) % scale.length;
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(this.waveRhodes4);
+      osc.frequency.value = midiToFreq(root + 24 + scale[degIdx]);
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, lt);
+      env.gain.linearRampToValueAtTime(0.105 * gainScale, lt + 0.01);
+      env.gain.exponentialRampToValueAtTime(0.0001, lt + barDur * 0.42);
+      osc.connect(env); env.connect(this.wobbleSend); env.connect(this.delaySend);
+      osc.start(lt); osc.stop(lt + barDur * 0.48);
+    });
+  }
+
+  // 10. HANDHELD WATCHTOWER HORN & NOBLE STRINGS
+  _playHandheldBrassBar(time, root, chord, barDur, isMin, gainScale, is8Bit, sectionB, rng) {
+    const ctx = this.ctx;
+    const dur = barDur * 1.42;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(420, time);
+    lp.frequency.linearRampToValueAtTime(sectionB ? 1650 : 1280, time + dur * 0.36);
+    lp.frequency.linearRampToValueAtTime(480, time + dur);
+    lp.connect(this.musicBus); lp.connect(this.reverbSend);
+
+    // Warm noble brass/cello chord pad
+    chord.forEach((semi, idx) => {
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(idx === 0 ? this.waveTri4 : (is8Bit ? this.pulse25 : this.waveOrgan4));
+      osc.frequency.value = midiToFreq(root - 12 + semi);
+      osc.detune.value = (idx % 2 === 0 ? 3 : -3);
+      const env = ctx.createGain();
+      const pk = (idx === 0 ? 0.19 : 0.11) * gainScale;
+      env.gain.setValueAtTime(0.0001, time);
+      env.gain.linearRampToValueAtTime(pk, time + dur * 0.2);
+      env.gain.setValueAtTime(pk * 0.88, time + dur * 0.68);
+      env.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+      osc.connect(env); env.connect(lp);
+      osc.start(time); osc.stop(time + dur + 0.08);
+    });
+
+    // Noble pizzicato / plucked horn motif pulsing through the bar
+    const scale = isMin ? PENTA_MIN : PENTA_MAJ;
+    const hits = sectionB ? 4 : 3;
+    for (let i = 0; i < hits; i++) {
+      const mt = time + (i / hits) * barDur + 0.06;
+      const deg = scale[(i * 2 + Math.floor(rng() * 2)) % scale.length];
+      const mOsc = ctx.createOscillator();
+      mOsc.setPeriodicWave(this.pulse25);
+      mOsc.frequency.value = midiToFreq(root + 12 + deg);
+      const mLp = ctx.createBiquadFilter();
+      mLp.type = 'lowpass'; mLp.frequency.value = 1450;
+      const mEnv = ctx.createGain();
+      mEnv.gain.setValueAtTime(0.0001, mt);
+      mEnv.gain.linearRampToValueAtTime(0.09 * gainScale, mt + 0.06);
+      mEnv.gain.exponentialRampToValueAtTime(0.0001, mt + barDur / hits * 1.15);
+      mOsc.connect(mLp); mLp.connect(mEnv);
+      mEnv.connect(this.musicBus); mEnv.connect(this.reverbSend);
+      mOsc.start(mt); mOsc.stop(mt + barDur / hits * 1.25);
+    }
+  }
+
+  // 11. HANDHELD EASTERN KOTO / SHAMISEN
+  _playHandheldKotoBar(time, root, chord, barDur, isMin, gainScale, is8Bit, sectionB, rng) {
+    const ctx = this.ctx;
+    const steps = 8;
+    const stepDur = barDur / steps;
+    const order = sectionB ? [0, 3, 2, 4, 3, 1, 4, 2] : [0, 1, 3, 2, 4, 3, 2, 1];
+    for (let i = 0; i < steps; i++) {
+      if (i > 0 && rng() < 0.08) continue;
+      const kt = time + i * stepDur;
+      const semi = chord[order[i] % chord.length];
+      const freq = midiToFreq(root + semi + (i === 4 || i === 7 ? 12 : 0));
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(is8Bit ? this.pulse125 : this.wavePluck4);
+      // Iconic subtle koto pitch-bend twang on downbeats!
+      if (i === 0 || i === 4) {
+        osc.frequency.setValueAtTime(freq * 1.035, kt);
+        osc.frequency.exponentialRampToValueAtTime(freq, kt + 0.065);
+      } else {
+        osc.frequency.value = freq;
+      }
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(Math.min(3600, freq * 5.2), kt);
+      lp.frequency.exponentialRampToValueAtTime(480, kt + 0.55);
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = (i % 2 === 0 ? -0.38 : 0.38);
+      const env = ctx.createGain();
+      const pk = (i === 0 || i === 4 ? 0.17 : 0.115) * gainScale;
+      env.gain.setValueAtTime(0.0001, kt);
+      env.gain.linearRampToValueAtTime(pk, kt + 0.006);
+      env.gain.exponentialRampToValueAtTime(0.0001, kt + 1.5);
+      osc.connect(lp); lp.connect(pan); pan.connect(env);
+      env.connect(this.musicBus); env.connect(this.delaySend); env.connect(this.reverbSend);
+      osc.start(kt); osc.stop(kt + 1.6);
+    }
+  }
+
+  // 12. HANDHELD CATHEDRAL ORGAN / SANCTUARY WORSHIP CHORDS
+  _playHandheldOrganBar(time, root, intervals, barDur, gainScale, is8Bit, sectionB, rng) {
+    const ctx = this.ctx;
+    const dur = barDur * 1.54;
+    const bus = ctx.createGain();
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(560, time);
+    lp.frequency.linearRampToValueAtTime(sectionB ? 2350 : 1900, time + dur * 0.42);
+    lp.frequency.linearRampToValueAtTime(640, time + dur);
+
+    bus.gain.setValueAtTime(0.0001, time);
+    bus.gain.linearRampToValueAtTime(0.24 * gainScale, time + dur * 0.22);
+    bus.gain.setValueAtTime(0.24 * gainScale, time + dur * 0.7);
+    bus.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+    bus.connect(lp); lp.connect(this.musicBus); lp.connect(this.reverbSend);
+
+    intervals.forEach((semi, idx) => {
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(idx === 0 ? this.waveTri4 : (is8Bit ? this.pulse50 : this.waveOrgan4));
+      osc.frequency.value = midiToFreq(root + semi);
+      osc.detune.value = (idx % 2 === 0 ? 1 : -1) * (3.5 + idx * 1.4);
+      const g = ctx.createGain();
+      g.gain.value = idx === 0 ? 0.28 : 0.145;
+      osc.connect(g); g.connect(bus);
+      osc.start(time); osc.stop(time + dur + 0.1);
+    });
+
+    // Continuous cathedral shimmer bell/harp arpeggio pulses inside each bar
+    const pulseCount = sectionB ? 6 : 4;
+    const pStep = barDur / pulseCount;
+    for (let i = 0; i < pulseCount; i++) {
+      const pt = time + i * pStep + rng() * 0.025;
+      const semi = intervals[(i + 1) % intervals.length];
+      const sh = ctx.createOscillator();
+      sh.setPeriodicWave(is8Bit ? this.pulse125 : this.waveRhodes4);
+      sh.frequency.value = midiToFreq(root + semi + 12);
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = i % 2 === 0 ? -0.42 : 0.42;
+      const sEnv = ctx.createGain();
+      const sVel = (0.058 + rng() * 0.025) * gainScale;
+      sEnv.gain.setValueAtTime(0.0001, pt);
+      sEnv.gain.linearRampToValueAtTime(sVel, pt + 0.035);
+      sEnv.gain.exponentialRampToValueAtTime(0.0001, pt + pStep * 1.6);
+      sh.connect(pan); pan.connect(sEnv);
+      sEnv.connect(this.delaySend); sEnv.connect(this.reverbSend);
+      sh.start(pt); sh.stop(pt + pStep * 1.7);
+    }
+  }
+
+  // 13. HANDHELD CARILLON BELLS & MEDITATIVE CHIME PAD
+  _playHandheldBellBar(time, root, intervals, barDur, gainScale, is8Bit, sectionB, rng) {
+    const ctx = this.ctx;
+    const dur = barDur * 1.5;
+    // Soft warm foundation pad
+    intervals.slice(0, 3).forEach((semi, idx) => {
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(this.waveTri4);
+      osc.frequency.value = midiToFreq(root - 12 + semi);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = 950;
+      const env = ctx.createGain();
+      const pk = (idx === 0 ? 0.15 : 0.085) * gainScale;
+      env.gain.setValueAtTime(0.0001, time);
+      env.gain.linearRampToValueAtTime(pk, time + dur * 0.24);
+      env.gain.setValueAtTime(pk * 0.85, time + dur * 0.7);
+      env.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+      osc.connect(lp); lp.connect(env);
+      env.connect(this.musicBus); env.connect(this.reverbSend);
+      osc.start(time); osc.stop(time + dur + 0.1);
+    });
+
+    // Cascading crystalline stereo bell chimes (6 notes/bar)
+    const count = sectionB ? 6 : 5;
+    const bStep = barDur / count;
+    for (let i = 0; i < count; i++) {
+      const bt = time + i * bStep + rng() * 0.02;
+      const semi = intervals[i % intervals.length];
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(is8Bit ? this.pulse125 : this.waveRhodes4);
+      osc.frequency.value = midiToFreq(root + 12 + semi + (i >= 3 ? 12 : 0));
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = -0.5 + (i / (count - 1)) * 1.0;
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, bt);
+      env.gain.linearRampToValueAtTime(0.092 * gainScale, bt + 0.012);
+      env.gain.exponentialRampToValueAtTime(0.0001, bt + 2.2);
+      osc.connect(pan); pan.connect(env);
+      env.connect(this.musicBus); env.connect(this.delaySend); env.connect(this.reverbSend);
+      osc.start(bt); osc.stop(bt + 2.3);
+    }
+  }
+
+  // 14. HANDHELD DREAMY 8-BIT/16-BIT POLYSYNTH PAD + CHIP ARP
+  _playHandheldSynthBar(time, root, intervals, barDur, gainScale, is8Bit, sectionB, rng) {
+    const ctx = this.ctx;
+    const dur = barDur * 1.56;
+    intervals.forEach((semi, idx) => {
+      const freq = midiToFreq(root + semi);
+      const a = ctx.createOscillator();
+      const b = ctx.createOscillator();
+      a.setPeriodicWave(is8Bit ? this.pulse50 : this.waveOrgan4);
+      b.setPeriodicWave(this.waveTri4);
+      a.frequency.value = freq; b.frequency.value = freq * 1.003;
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(380, time);
+      lp.frequency.linearRampToValueAtTime(sectionB ? 1680 : 1380, time + dur * 0.46);
+      lp.frequency.linearRampToValueAtTime(420, time + dur);
+
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = (idx % 2 === 0 ? -0.45 : 0.45) * (0.4 + idx * 0.15);
+
+      const env = ctx.createGain();
+      const pk = (idx === 0 ? 0.165 : 0.10) * gainScale;
+      env.gain.setValueAtTime(0.0001, time);
+      env.gain.linearRampToValueAtTime(pk, time + dur * 0.24);
+      env.gain.linearRampToValueAtTime(pk * 0.9, time + dur * 0.72);
+      env.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+      a.connect(lp); b.connect(lp); lp.connect(pan); pan.connect(env);
+      env.connect(this.musicBus); env.connect(this.reverbSend);
+      a.start(time); b.start(time);
+      a.stop(time + dur + 0.15); b.stop(time + dur + 0.15);
+    });
+
+    // Sparkling stereo chip arp pulse layer so synth pads stay alive & dynamic
+    const shimmerCount = is8Bit ? 8 : (sectionB ? 6 : 4);
+    const sStep = barDur / shimmerCount;
+    for (let i = 0; i < shimmerCount; i++) {
+      const st = time + (i + 0.2) * sStep;
+      const semi = intervals[(i + 1) % intervals.length];
+      const sh = ctx.createOscillator();
+      sh.setPeriodicWave(is8Bit ? this.pulse25 : this.waveRhodes4);
+      sh.frequency.value = midiToFreq(root + 24 + semi);
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = (i % 2 === 0 ? -0.52 : 0.52);
+      const env = ctx.createGain();
+      const pk = (0.048 + rng() * 0.02) * gainScale;
+      env.gain.setValueAtTime(0.0001, st);
+      env.gain.linearRampToValueAtTime(pk, st + 0.025);
+      env.gain.exponentialRampToValueAtTime(0.0001, st + sStep * 1.4);
+      sh.connect(pan); pan.connect(env);
+      env.connect(this.delaySend); env.connect(this.reverbSend);
+      sh.start(st); sh.stop(st + sStep * 1.5);
+    }
   }
 
   // ==========================================================================

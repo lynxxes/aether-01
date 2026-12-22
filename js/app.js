@@ -216,9 +216,12 @@ function renderOdometer() {
   });
 }
 
+let timerLastWallMs = 0;
+
 function cycleSleepTimer() {
   timerStepIdx = (timerStepIdx + 1) % TIMER_STEPS.length;
   timerRemainingSec = TIMER_STEPS[timerStepIdx] * 60;
+  timerLastWallMs = Date.now();
   if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
   audio.setSleepFadeRatio(1.0);
   renderOdometer();
@@ -228,9 +231,19 @@ function cycleSleepTimer() {
 }
 
 function tickSleepTimer() {
-  if (!audio.isPlaying) { dom.odometer.classList.remove('running'); return; }
+  const nowMs = Date.now();
+  if (!audio.isPlaying) {
+    timerLastWallMs = nowMs;
+    dom.odometer.classList.remove('running');
+    return;
+  }
   if (timerRemainingSec <= 0) return;
-  timerRemainingSec -= 1;
+
+  const elapsedSec = timerLastWallMs > 0 ? Math.max(0, (nowMs - timerLastWallMs) / 1000) : 1;
+  if (elapsedSec < 0.85) return;
+  timerLastWallMs = nowMs;
+  timerRemainingSec = Math.max(0, timerRemainingSec - elapsedSec);
+
   if (timerRemainingSec <= 60) audio.setSleepFadeRatio(timerRemainingSec / 60);
   renderOdometer();
   if (timerRemainingSec <= 0) {
@@ -322,15 +335,29 @@ function renderStationUI() {
   dom.lcdScene.textContent = stn.scene;
   dom.lcdFavStar.hidden = !state.favorites.includes(stn.num);
 
+  const STYLE_LABELS = {
+    'gb-guitar': 'GUITAR',
+    'gb-piano': 'PIANO',
+    'gb-lofi': 'LO-FI',
+    chiptune: 'CHIPTUNE',
+    'gb-musicbox': 'MUSIC BOX',
+    'gb-harp': 'HARP',
+    'gb-flute': 'FLUTE',
+    'gb-kalimba': 'KALIMBA',
+    'gb-organ': 'ORGAN',
+    'gb-brass': 'HORN',
+    'gb-synth': 'SYNTH',
+    'gb-jazz': 'JAZZ',
+    'gb-koto': 'KOTO',
+    'gb-bell': 'BELLS'
+  };
+  const bitTag = `${stn.bit || 16}B`;
   if (stn.music) {
-    const styleLabel = stn.music.style === 'chiptune' ? '8-BIT' : stn.music.style.toUpperCase();
-    const modeLabel = stn.music.mode === 'min' ? 'MIN' : 'MAJ';
-    const bpm = audio.getEstimatedBpm(stn);
-    dom.lcdStyleBadge.textContent = bpm > 0
-      ? `${styleLabel} · ${stn.music.key} ${modeLabel}`
-      : `${styleLabel} · DRONE`;
+    const styleLabel = STYLE_LABELS[stn.music.style] || stn.music.style.toUpperCase();
+    const modeLabel = stn.music.mode === 'min' ? 'm' : '';
+    dom.lcdStyleBadge.textContent = `${bitTag} ${styleLabel} · ${stn.music.key}${modeLabel}`;
   } else {
-    dom.lcdStyleBadge.textContent = 'PURE AMBIENCE';
+    dom.lcdStyleBadge.textContent = `${bitTag} PURE FX`;
   }
 
   // 50-station LCD frequency bar
@@ -867,10 +894,14 @@ function updateMediaSession() {
 }
 
 function initMediaAndSw() {
+  audio.onBackgroundTick = () => tickSleepTimer();
+  audio.onExternalTransport = () => syncTransportUI();
+
   if ('mediaSession' in navigator) {
     try {
       navigator.mediaSession.setActionHandler('play', async () => { await audio.play(); syncTransportUI(); });
       navigator.mediaSession.setActionHandler('pause', () => { audio.pause(); syncTransportUI(); });
+      navigator.mediaSession.setActionHandler('stop', () => { audio.pause(); syncTransportUI(); });
       navigator.mediaSession.setActionHandler('previoustrack', () => tuneToIndex(state.stationIndex - 1, false));
       navigator.mediaSession.setActionHandler('nexttrack', () => tuneToIndex(state.stationIndex + 1, false));
     } catch (_) {}
@@ -878,7 +909,9 @@ function initMediaAndSw() {
 
   const unlock = () => {
     audio._setAudioSessionPlayback();
-    if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume().catch(() => {});
+    if (audio.ctx && (audio.ctx.state === 'suspended' || audio.ctx.state === 'interrupted')) {
+      audio.ctx.resume().catch(() => {});
+    }
   };
   document.addEventListener('touchstart', unlock, { passive: true });
   document.addEventListener('pointerdown', unlock, { passive: true });
