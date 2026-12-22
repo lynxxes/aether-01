@@ -467,15 +467,31 @@ export class AetherStationEngine {
     );
 
     const ctx = this.ctx;
+    // 1. Continuous World Ambience Bus (wind, hearth, rain, surf, city, forest, train)
+    // Routed through its own warm silk LPF so ambience stays rich & present with zero harsh hiss
     this.envBus = ctx.createGain();
-    this.envBus.gain.value = 0.85;
+    this.envBus.gain.value = 1.38;
+    this.envFilter = ctx.createBiquadFilter();
+    this.envFilter.type = 'lowpass';
+    this.envFilter.frequency.value = 3400;
+    this.envFilter.Q.value = 0.6;
 
+    // 2. Discrete World Sound Effects Bus (crackle, owls, horns, anvil, birds, chimes, typing, arcade, etc.)
+    // Bypasses dark station warmth filter so tactile world details cut cleanly alongside music & drums
+    this.sfxBus = ctx.createGain();
+    this.sfxBus.gain.value = 1.48;
+    this.sfxFilter = ctx.createBiquadFilter();
+    this.sfxFilter.type = 'lowpass';
+    this.sfxFilter.frequency.value = 6800;
+    this.sfxFilter.Q.value = 0.65;
+
+    // 3. Handheld Music Bus (instruments, chords, arps, reverb & delay)
     this.musicBus = ctx.createGain();
-    this.musicBus.gain.value = 0.82;
+    this.musicBus.gain.value = 0.78;
 
-    // Dedicated handheld percussion & drum bus (bypasses dark master LPF so snares, hats & kicks punch cleanly!)
+    // 4. Dedicated Handheld Percussion & Drum Bus (bypasses dark master LPF so snares, hats & kicks punch cleanly)
     this.drumBus = ctx.createGain();
-    this.drumBus.gain.value = 1.25;
+    this.drumBus.gain.value = 1.22;
     this.drumFilter = ctx.createBiquadFilter();
     this.drumFilter.type = 'lowpass';
     this.drumFilter.frequency.value = 7400;
@@ -487,11 +503,11 @@ export class AetherStationEngine {
     this.masterFilter.Q.value = 0.65;
 
     this.masterComp = ctx.createDynamicsCompressor();
-    this.masterComp.threshold.value = -14;
-    this.masterComp.knee.value = 18;
-    this.masterComp.ratio.value = 3.0;
-    this.masterComp.attack.value = 0.015;
-    this.masterComp.release.value = 0.25;
+    this.masterComp.threshold.value = -13;
+    this.masterComp.knee.value = 16;
+    this.masterComp.ratio.value = 3.2;
+    this.masterComp.attack.value = 0.012;
+    this.masterComp.release.value = 0.22;
 
     this.sleepFadeGain = ctx.createGain();
     this.sleepFadeGain.gain.value = 1.0;
@@ -507,7 +523,10 @@ export class AetherStationEngine {
     this.uiGain.gain.value = 0.24;
     this.uiGain.connect(ctx.destination);
 
-    this.envBus.connect(this.masterFilter);
+    this.envBus.connect(this.envFilter);
+    this.envFilter.connect(this.masterComp);
+    this.sfxBus.connect(this.sfxFilter);
+    this.sfxFilter.connect(this.masterComp);
     this.musicBus.connect(this.masterFilter);
     this.masterFilter.connect(this.masterComp);
     this.drumBus.connect(this.drumFilter);
@@ -618,7 +637,13 @@ export class AetherStationEngine {
   _applyStationWarmth() {
     if (!this.ctx || !this.masterFilter) return;
     const eff = this.getEffectiveWarmth();
-    this.masterFilter.frequency.setTargetAtTime(filterPercentToHz(eff), this.ctx.currentTime, 0.08);
+    const now = this.ctx.currentTime;
+    this.masterFilter.frequency.setTargetAtTime(filterPercentToHz(eff), now, 0.08);
+    if (this.envFilter) {
+      // Keep continuous ambience warm and silky (1.8kHz–4.4kHz) while respecting user tone trim
+      const envHz = clamp(2800 + (eff - 68) * 34, 1800, 4400);
+      this.envFilter.frequency.setTargetAtTime(envHz, now, 0.08);
+    }
   }
 
   getSampleRateLabel() {
@@ -731,13 +756,23 @@ export class AetherStationEngine {
     this._clearEnvGraph();
     const ctx = this.ctx;
     const now = ctx.currentTime;
+    const hasMusic = Boolean(station.music);
 
-    // Fresh soft fade-in bus for smooth zero-click station switching
+    // Fresh soft fade-in buses for smooth zero-click station switching
+    // Music stations get full presence on ambience beds; pure-FX stations stay balanced without clipping
+    const envTarget = hasMusic ? 1.0 : 0.86;
     const stnGain = ctx.createGain();
     stnGain.gain.setValueAtTime(0.0001, now);
-    stnGain.gain.linearRampToValueAtTime(1.0, now + 0.45);
+    stnGain.gain.linearRampToValueAtTime(envTarget, now + 0.45);
     stnGain.connect(this.envBus);
-    this.envNodes.push(stnGain);
+
+    // Dedicated fade-in bus for discrete world SFX (bypasses dark master LPF via sfxBus)
+    const sfxGain = ctx.createGain();
+    sfxGain.gain.setValueAtTime(0.0001, now);
+    sfxGain.gain.linearRampToValueAtTime(1.0, now + 0.35);
+    sfxGain.connect(this.sfxBus);
+
+    this.envNodes.push(stnGain, sfxGain);
     this.envFadeGain = stnGain;
 
     const env = station.env || {};
@@ -745,32 +780,32 @@ export class AetherStationEngine {
     // Sync noise buffer offset deterministically to UTC seconds + station ID
     const utcOff = ((Date.now() / 1000) + stnId * 1.7) % 10;
 
-    // 1. SILKY WIND (replaces harsh white noise — warm breezy bed!)
+    // 1. SILKY ROLLING WIND (warm, expressive breezy gusts — zero harsh white noise!)
     if (env.wind > 0) {
       const s = this._loopNoise('pink', utcOff);
       const bp1 = ctx.createBiquadFilter();
       bp1.type = 'bandpass';
-      bp1.frequency.value = 310;
-      bp1.Q.value = 2.6;
+      bp1.frequency.value = 320;
+      bp1.Q.value = 2.2;
       const g1 = ctx.createGain();
-      g1.gain.value = env.wind * 0.44;
-      this._addLfo(0.063, 120, bp1.frequency);
-      this._addLfo(0.089, env.wind * 0.16, g1.gain);
+      g1.gain.value = env.wind * 0.82;
+      this._addLfo(0.068, 140, bp1.frequency);
+      this._addLfo(0.093, env.wind * 0.32, g1.gain);
 
       const bp2 = ctx.createBiquadFilter();
       bp2.type = 'bandpass';
-      bp2.frequency.value = 620;
-      bp2.Q.value = 3.2;
+      bp2.frequency.value = 590;
+      bp2.Q.value = 2.8;
       const g2 = ctx.createGain();
-      g2.gain.value = env.wind * 0.22;
-      this._addLfo(0.107, 190, bp2.frequency);
-      this._addLfo(0.053, env.wind * 0.1, g2.gain);
+      g2.gain.value = env.wind * 0.44;
+      this._addLfo(0.112, 210, bp2.frequency);
+      this._addLfo(0.059, env.wind * 0.20, g2.gain);
 
       const lowBed = ctx.createBiquadFilter();
       lowBed.type = 'lowpass';
-      lowBed.frequency.value = 280;
+      lowBed.frequency.value = 310;
       const lg = ctx.createGain();
-      lg.gain.value = env.wind * 0.34;
+      lg.gain.value = env.wind * 0.62;
 
       s.connect(bp1); bp1.connect(g1); g1.connect(stnGain);
       s.connect(bp2); bp2.connect(g2); g2.connect(stnGain);
@@ -778,180 +813,181 @@ export class AetherStationEngine {
       this.envNodes.push(bp1, g1, bp2, g2, lowBed, lg);
     }
 
-    // 2. SILKY WARM RAIN (zero harsh hiss — rolled off above 2.3kHz!)
+    // 2. SILKY WARM RAIN (full cozy rainfall rolled off smoothly above 2.1kHz — never harsh!)
     if (env.rain > 0) {
       const s = this._loopNoise('pink', utcOff + 2.3);
       const hp = ctx.createBiquadFilter();
       hp.type = 'highpass';
-      hp.frequency.value = 340;
+      hp.frequency.value = 280;
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.value = 2350; // Silky soft cabin-window rain!
+      lp.frequency.value = 2050; // Silky warm cabin-window rain!
       const shelf = ctx.createBiquadFilter();
       shelf.type = 'lowshelf';
-      shelf.frequency.value = 420;
-      shelf.gain.value = 3.0;
+      shelf.frequency.value = 460;
+      shelf.gain.value = 4.0;
       const g = ctx.createGain();
-      g.gain.value = env.rain * 0.42;
-      this._addLfo(0.071, 320, lp.frequency);
+      g.gain.value = env.rain * 0.64;
+      this._addLfo(0.071, 280, lp.frequency);
 
       s.connect(hp); hp.connect(lp); lp.connect(shelf); shelf.connect(g); g.connect(stnGain);
       this.envNodes.push(hp, lp, shelf, g);
 
-      // Soft muted wood/window raindrop taps (warm 900-1900Hz, never piercing)
+      // Soft muted wood/window raindrop taps routed to sfxGain so droplets stay tactile
       const dropLoop = () => {
         if (!this.isInitialized || this.currentStation?.num !== stnId) return;
         if (this.isPlaying) {
-          this._triggerSoftDrop(stnGain, env.rain);
+          this._triggerSoftDrop(sfxGain, env.rain);
         }
-        this.envTimers.push(setTimeout(dropLoop, 85 + Math.random() * 170));
+        this.envTimers.push(setTimeout(dropLoop, 70 + Math.random() * 135));
       };
       dropLoop();
     }
 
-    // 3. WARM HEARTH FIRE (deep ember glow + cozy damped wood crackles)
+    // 3. WARM HEARTH FIRE (rich ember rumble + vivid damped wood crackles & pops)
     if (env.fire > 0) {
       const r = this._loopNoise('brown', utcOff + 1.1);
       const rlp = ctx.createBiquadFilter();
       rlp.type = 'lowpass';
-      rlp.frequency.value = 210;
+      rlp.frequency.value = 240;
       const rg = ctx.createGain();
-      rg.gain.value = env.fire * 0.62;
-      this._addLfo(0.21, env.fire * 0.14, rg.gain);
-      this._addLfo(0.14, 55, rlp.frequency);
+      rg.gain.value = env.fire * 0.96;
+      this._addLfo(0.21, env.fire * 0.22, rg.gain);
+      this._addLfo(0.14, 65, rlp.frequency);
 
       r.connect(rlp); rlp.connect(rg); rg.connect(stnGain);
       this.envNodes.push(rlp, rg);
 
       const crackleLoop = () => {
         if (!this.isInitialized || this.currentStation?.num !== stnId) return;
-        if (this.isPlaying) this._triggerWarmCrackle(stnGain, env.fire);
-        const wait = Math.max(55, -Math.log(1 - Math.random()) * 210);
+        if (this.isPlaying) this._triggerWarmCrackle(sfxGain, env.fire);
+        const wait = Math.max(45, -Math.log(1 - Math.random()) * 165);
         this.envTimers.push(setTimeout(crackleLoop, wait));
       };
       crackleLoop();
     }
 
-    // 4. BLACKSMITH FORGE (rhythmic bellows swell + distant soft anvil ring)
+    // 4. BLACKSMITH FORGE (rhythmic bellows swell + resonant anvil ring)
     if (env.forge > 0) {
       const bSrc = this._loopNoise('brown', utcOff + 4.2);
       const bBP = ctx.createBiquadFilter();
       bBP.type = 'bandpass';
-      bBP.frequency.value = 220;
-      bBP.Q.value = 1.4;
+      bBP.frequency.value = 240;
+      bBP.Q.value = 1.3;
       const bG = ctx.createGain();
-      bG.gain.value = env.forge * 0.34;
-      this._addLfo(0.16, env.forge * 0.22, bG.gain);
+      bG.gain.value = env.forge * 0.68;
+      this._addLfo(0.17, env.forge * 0.36, bG.gain);
       bSrc.connect(bBP); bBP.connect(bG); bG.connect(stnGain);
       this.envNodes.push(bBP, bG);
 
       const anvilLoop = () => {
         if (!this.isInitialized || this.currentStation?.num !== stnId) return;
-        if (this.isPlaying) this._triggerDistantAnvil(stnGain, env.forge);
-        this.envTimers.push(setTimeout(anvilLoop, 9000 + Math.random() * 14000));
+        if (this.isPlaying) this._triggerDistantAnvil(sfxGain, env.forge);
+        this.envTimers.push(setTimeout(anvilLoop, 5500 + Math.random() * 8500));
       };
-      this.envTimers.push(setTimeout(anvilLoop, 3500));
+      this.envTimers.push(setTimeout(anvilLoop, 1800));
     }
 
-    // 5. NOCTURNAL CITY AMBIENCE (muffled traffic hum + slow passing cars)
+    // 5. NOCTURNAL CITY AMBIENCE (rich urban hum + Doppler passing cars)
     if (env.city > 0) {
       const hum = this._loopNoise('brown', utcOff + 3.0);
       const hLP = ctx.createBiquadFilter();
       hLP.type = 'lowpass';
-      hLP.frequency.value = 290;
+      hLP.frequency.value = 320;
       const hG = ctx.createGain();
-      hG.gain.value = env.city * 0.56;
+      hG.gain.value = env.city * 0.86;
       hum.connect(hLP); hLP.connect(hG); hG.connect(stnGain);
       this.envNodes.push(hLP, hG);
 
       const air = this._loopNoise('pink', utcOff + 6.4);
       const aLP = ctx.createBiquadFilter();
       aLP.type = 'lowpass';
-      aLP.frequency.value = 740;
+      aLP.frequency.value = 820;
       const aG = ctx.createGain();
-      aG.gain.value = env.city * 0.16;
+      aG.gain.value = env.city * 0.32;
       air.connect(aLP); aLP.connect(aG); aG.connect(stnGain);
       this.envNodes.push(aLP, aG);
 
       const carLoop = () => {
         if (!this.isInitialized || this.currentStation?.num !== stnId) return;
-        if (this.isPlaying) this._triggerPassingCar(stnGain, env.city);
-        this.envTimers.push(setTimeout(carLoop, 5500 + Math.random() * 9000));
+        if (this.isPlaying) this._triggerPassingCar(sfxGain, env.city);
+        this.envTimers.push(setTimeout(carLoop, 4200 + Math.random() * 6800));
       };
-      this.envTimers.push(setTimeout(carLoop, 2200));
+      this.envTimers.push(setTimeout(carLoop, 1600));
     }
 
-    // 6. RETRO CITY 8-BIT FX (soft distant arcade / crosswalk pixel blips in reverb)
+    // 6. RETRO CITY 8-BIT FX (clear pixel crosswalk chimes & arcade blips in reverb)
     if (env.city8bit > 0) {
       const blipLoop = () => {
         if (!this.isInitialized || this.currentStation?.num !== stnId) return;
-        if (this.isPlaying) this._trigger8BitCityFx(stnGain, env.city8bit);
-        this.envTimers.push(setTimeout(blipLoop, 2800 + Math.random() * 5200));
+        if (this.isPlaying) this._trigger8BitCityFx(sfxGain, env.city8bit);
+        this.envTimers.push(setTimeout(blipLoop, 2200 + Math.random() * 3800));
       };
-      this.envTimers.push(setTimeout(blipLoop, 1800));
+      this.envTimers.push(setTimeout(blipLoop, 1200));
     }
 
-    // 7. FOREST CANOPY
+    // 7. FOREST CANOPY (lush pine needles swaying in stereo breeze)
     if (env.forest > 0) {
       const s = this._loopNoise('pink', utcOff + 5.1);
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.value = 1200;
+      lp.frequency.value = 1280;
       const g = ctx.createGain();
-      g.gain.value = env.forest * 0.28;
-      this._addLfo(0.075, 260, lp.frequency);
+      g.gain.value = env.forest * 0.62;
+      this._addLfo(0.082, 310, lp.frequency);
+      this._addLfo(0.064, env.forest * 0.18, g.gain);
       s.connect(lp); lp.connect(g); g.connect(stnGain);
       this.envNodes.push(lp, g);
     }
 
-    // 8. BABBLING CREEK (silky low-passed brook)
+    // 8. BABBLING CREEK (silky stereo mountain brook)
     if (env.creek > 0) {
       const s = this._loopNoise('pink', utcOff + 3.8);
-      [480, 960, 1750].forEach((freq, i) => {
+      [440, 860, 1480].forEach((freq, i) => {
         const bp = ctx.createBiquadFilter();
         bp.type = 'bandpass';
         bp.frequency.value = freq;
-        bp.Q.value = 3.6;
+        bp.Q.value = 3.0;
         const pan = ctx.createStereoPanner();
-        pan.pan.value = (i - 1) * 0.4;
+        pan.pan.value = (i - 1) * 0.45;
         const g = ctx.createGain();
-        g.gain.value = env.creek * (0.28 - i * 0.06);
+        g.gain.value = env.creek * (0.58 - i * 0.12);
         this._addLfo(0.19 + i * 0.13, 180 + i * 110, bp.frequency);
         s.connect(bp); bp.connect(pan); pan.connect(g); g.connect(stnGain);
         this.envNodes.push(bp, pan, g);
       });
     }
 
-    // 9. DEEP WARM OCEAN SURF (LP capped at 780Hz — silky, zero harsh foam)
+    // 9. DEEP WARM OCEAN SURF (LP capped smoothly — lush rolling waves, zero harsh foam)
     if (env.surf > 0) {
       const s = this._loopNoise('pink', utcOff + 2.0);
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.value = 540;
+      lp.frequency.value = 580;
       const g = ctx.createGain();
-      g.gain.value = env.surf * 0.44;
+      g.gain.value = env.surf * 0.78;
       this._addLfo(0.102, 260, lp.frequency);
-      this._addLfo(0.102, env.surf * 0.28, g.gain);
+      this._addLfo(0.102, env.surf * 0.42, g.gain);
 
       const under = this._loopNoise('brown', utcOff + 7.1);
       const uLP = ctx.createBiquadFilter();
       uLP.type = 'lowpass';
-      uLP.frequency.value = 240;
+      uLP.frequency.value = 260;
       const uG = ctx.createGain();
-      uG.gain.value = env.surf * 0.42;
-      this._addLfo(0.081, env.surf * 0.16, uG.gain);
+      uG.gain.value = env.surf * 0.72;
+      this._addLfo(0.081, env.surf * 0.28, uG.gain);
 
       s.connect(lp); lp.connect(g); g.connect(stnGain);
       under.connect(uLP); uLP.connect(uG); uG.connect(stnGain);
       this.envNodes.push(lp, g, uLP, uG);
     }
 
-    // 10. WARM DUSK CRICKETS (soft & distant)
+    // 10. WARM DUSK CRICKETS (clear natural evening chorus)
     if (env.crickets > 0) {
       const cLoop = () => {
         if (!this.isInitialized || this.currentStation?.num !== stnId) return;
-        if (this.isPlaying) this._triggerSoftCricket(stnGain, env.crickets);
-        this.envTimers.push(setTimeout(cLoop, 1400 + Math.random() * 2400));
+        if (this.isPlaying) this._triggerSoftCricket(sfxGain, env.crickets);
+        this.envTimers.push(setTimeout(cLoop, 1050 + Math.random() * 1850));
       };
       cLoop();
     }
@@ -961,36 +997,36 @@ export class AetherStationEngine {
       const r = this._loopNoise('brown', utcOff + 0.7);
       const rlp = ctx.createBiquadFilter();
       rlp.type = 'lowpass';
-      rlp.frequency.value = 95;
+      rlp.frequency.value = 110;
       const rg = ctx.createGain();
-      rg.gain.value = env.vinyl * 0.26;
+      rg.gain.value = env.vinyl * 0.42;
       r.connect(rlp); rlp.connect(rg); rg.connect(stnGain);
       this.envNodes.push(rlp, rg);
 
       const vLoop = () => {
         if (!this.isInitialized || this.currentStation?.num !== stnId) return;
-        if (this.isPlaying) this._triggerSoftVinylTick(stnGain, env.vinyl);
-        this.envTimers.push(setTimeout(vLoop, Math.max(70, -Math.log(1 - Math.random()) * 260)));
+        if (this.isPlaying) this._triggerSoftVinylTick(sfxGain, env.vinyl);
+        this.envTimers.push(setTimeout(vLoop, Math.max(55, -Math.log(1 - Math.random()) * 210)));
       };
       vLoop();
     }
 
-    // 12. NIGHT TRAIN CABIN
+    // 12. NIGHT TRAIN CABIN (deep steady bogie roll + rhythmic rail clacks)
     if (env.train > 0) {
       const cb = this._loopNoise('brown', utcOff + 0.4);
       const clp = ctx.createBiquadFilter();
       clp.type = 'lowpass';
-      clp.frequency.value = 260;
+      clp.frequency.value = 280;
       const cg = ctx.createGain();
-      cg.gain.value = env.train * 0.68;
-      this._addLfo(0.16, 40, clp.frequency);
+      cg.gain.value = env.train * 0.92;
+      this._addLfo(0.16, 48, clp.frequency);
       cb.connect(clp); clp.connect(cg); cg.connect(stnGain);
       this.envNodes.push(clp, cg);
 
       const railLoop = () => {
         if (!this.isInitialized || this.currentStation?.num !== stnId) return;
-        if (this.isPlaying) this._triggerRailClack(stnGain, env.train);
-        this.envTimers.push(setTimeout(railLoop, 1380 + (Math.random() - 0.5) * 90));
+        if (this.isPlaying) this._triggerRailClack(sfxGain, env.train);
+        this.envTimers.push(setTimeout(railLoop, 1340 + (Math.random() - 0.5) * 90));
       };
       railLoop();
     }
@@ -1001,7 +1037,7 @@ export class AetherStationEngine {
       const clkId = setInterval(() => {
         if (!this.isInitialized || this.currentStation?.num !== stnId) return;
         if (this.isPlaying) {
-          this._triggerClockTick(stnGain, env.clock, tickFlip);
+          this._triggerClockTick(sfxGain, env.clock, tickFlip);
           tickFlip = !tickFlip;
         }
       }, 1000);
@@ -1013,9 +1049,9 @@ export class AetherStationEngine {
       const air = this._loopNoise('brown', utcOff + 3.2);
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.value = 320;
+      lp.frequency.value = 340;
       const ag = ctx.createGain();
-      ag.gain.value = env.ship * 0.58;
+      ag.gain.value = env.ship * 0.82;
       air.connect(lp); lp.connect(ag); ag.connect(stnGain);
 
       const d1 = ctx.createOscillator();
@@ -1026,9 +1062,9 @@ export class AetherStationEngine {
       d2.frequency.value = 96;
       const dlp = ctx.createBiquadFilter();
       dlp.type = 'lowpass';
-      dlp.frequency.value = 160;
+      dlp.frequency.value = 175;
       const dg = ctx.createGain();
-      dg.gain.value = env.ship * 0.14;
+      dg.gain.value = env.ship * 0.26;
       d1.connect(dlp); d2.connect(dlp); dlp.connect(dg); dg.connect(stnGain);
       d1.start(); d2.start();
       this.envNodes.push(lp, ag, d1, d2, dlp, dg);
@@ -1039,11 +1075,11 @@ export class AetherStationEngine {
       let first = true;
       const thLoop = () => {
         if (!this.isInitialized || this.currentStation?.num !== stnId) return;
-        const wait = first ? 4500 : 18000 + Math.random() * 32000;
+        const wait = first ? 3000 : 12000 + Math.random() * 20000;
         first = false;
         this.envTimers.push(setTimeout(() => {
           if (this.isPlaying && this.currentStation?.num === stnId) {
-            this._triggerThunder(stnGain, env.thunder);
+            this._triggerThunder(sfxGain, env.thunder);
           }
           thLoop();
         }, wait));
@@ -1051,7 +1087,7 @@ export class AetherStationEngine {
       thLoop();
     }
 
-    // Helper for gentle stochastic handheld SFX loops
+    // Helper for present, lively handheld world SFX loops routed cleanly to sfxGain (sfxBus)
     const scheduleSfx = (key, initialMs, minMs, spanMs, fn) => {
       if (!(env[key] > 0)) return;
       const amt = env[key];
@@ -1062,7 +1098,7 @@ export class AetherStationEngine {
         first = false;
         this.envTimers.push(setTimeout(() => {
           if (this.isPlaying && this.currentStation?.num === stnId) {
-            fn(stnGain, amt);
+            fn(sfxGain, amt);
           }
           loop();
         }, wait));
@@ -1071,31 +1107,31 @@ export class AetherStationEngine {
     };
 
     // 16–36. HANDCRAFTED 8-BIT & 16-BIT HANDHELD WORLD SOUND EFFECTS
-    scheduleSfx('owl',        2600,  7500, 11000, (d, a) => this._triggerOwlHoot(d, a));
-    scheduleSfx('horn',       3800, 14000, 18000, (d, a) => this._triggerWatchHorn(d, a));
-    scheduleSfx('hawk',       3200,  9000, 13000, (d, a) => this._triggerAlpineBird(d, a));
-    scheduleSfx('sparks',     1200,  1600,  3400, (d, a) => this._triggerPixelSparks(d, a));
-    scheduleSfx('pages',      2400,  5500,  8500, (d, a) => this._triggerPageTurn(d, a));
-    scheduleSfx('coffee',     2000,  4800,  7600, (d, a) => this._triggerCoffeeShopFx(d, a));
-    scheduleSfx('typing',     1400,  2600,  4800, (d, a) => this._triggerRetroTyping(d, a));
-    scheduleSfx('arcade',     2200,  3600,  6200, (d, a) => this._triggerArcadeBlip(d, a));
-    scheduleSfx('sonar',      1900,  4200,  6800, (d, a) => this._triggerStarshipSonar(d, a));
-    scheduleSfx('seagull',    3000,  8000, 12500, (d, a) => this._triggerCoastalGull(d, a));
-    scheduleSfx('chimes',     1800,  4000,  7500, (d, a) => this._triggerWindChimes(d, a));
-    scheduleSfx('birds',      1600,  3200,  6000, (d, a) => this._triggerPixelBirds(d, a));
-    scheduleSfx('churchbell', 4000, 15000, 20000, (d, a) => this._triggerAbbeyBell(d, a));
-    scheduleSfx('frogs',      2100,  4400,  7200, (d, a) => this._triggerPondFrog(d, a));
-    scheduleSfx('drip',       1500,  2400,  4600, (d, a) => this._triggerDungeonDrip(d, a));
-    scheduleSfx('neon',       2800,  6500,  9500, (d, a) => this._triggerNeonCityChime(d, a));
-    scheduleSfx('ice',        2500,  5200,  8800, (d, a) => this._triggerGlassClink(d, a));
-    scheduleSfx('wrench',     2600,  6000,  9500, (d, a) => this._triggerGarageRadioFx(d, a));
-    scheduleSfx('whistle',    4200, 13000, 16000, (d, a) => this._triggerTrainWhistle(d, a));
-    scheduleSfx('savechime',  3000,  9500, 12000, (d, a) => this._triggerSaveCrystal(d, a));
-    scheduleSfx('heartbeat',  1400,  2200,  1200, (d, a) => this._triggerLullabyPulse(d, a));
+    scheduleSfx('owl',        1800,  5500,  8500, (d, a) => this._triggerOwlHoot(d, a));
+    scheduleSfx('horn',       2600, 10000, 13000, (d, a) => this._triggerWatchHorn(d, a));
+    scheduleSfx('hawk',       2200,  6500,  9500, (d, a) => this._triggerAlpineBird(d, a));
+    scheduleSfx('sparks',      900,  1200,  2600, (d, a) => this._triggerPixelSparks(d, a));
+    scheduleSfx('pages',      1800,  4200,  6500, (d, a) => this._triggerPageTurn(d, a));
+    scheduleSfx('coffee',     1500,  3600,  5800, (d, a) => this._triggerCoffeeShopFx(d, a));
+    scheduleSfx('typing',     1100,  2100,  3800, (d, a) => this._triggerRetroTyping(d, a));
+    scheduleSfx('arcade',     1600,  2800,  4800, (d, a) => this._triggerArcadeBlip(d, a));
+    scheduleSfx('sonar',      1500,  3200,  5200, (d, a) => this._triggerStarshipSonar(d, a));
+    scheduleSfx('seagull',    2100,  5800,  9200, (d, a) => this._triggerCoastalGull(d, a));
+    scheduleSfx('chimes',     1400,  3200,  5800, (d, a) => this._triggerWindChimes(d, a));
+    scheduleSfx('birds',      1200,  2500,  4600, (d, a) => this._triggerPixelBirds(d, a));
+    scheduleSfx('churchbell', 2800, 11000, 14500, (d, a) => this._triggerAbbeyBell(d, a));
+    scheduleSfx('frogs',      1600,  3400,  5400, (d, a) => this._triggerPondFrog(d, a));
+    scheduleSfx('drip',       1100,  1900,  3600, (d, a) => this._triggerDungeonDrip(d, a));
+    scheduleSfx('neon',       2000,  4800,  7200, (d, a) => this._triggerNeonCityChime(d, a));
+    scheduleSfx('ice',        1800,  3900,  6600, (d, a) => this._triggerGlassClink(d, a));
+    scheduleSfx('wrench',     1900,  4500,  7200, (d, a) => this._triggerGarageRadioFx(d, a));
+    scheduleSfx('whistle',    3000,  9500, 12500, (d, a) => this._triggerTrainWhistle(d, a));
+    scheduleSfx('savechime',  2100,  7000,  9500, (d, a) => this._triggerSaveCrystal(d, a));
+    scheduleSfx('heartbeat',  1200,  1900,  1100, (d, a) => this._triggerLullabyPulse(d, a));
   }
 
   // --------------------------------------------------------------------------
-  // SOFT, WARM ENVIRONMENTAL MICRO-EVENT GENERATORS
+  // WARM, PRESENT ENVIRONMENTAL MICRO-EVENT GENERATORS
   // --------------------------------------------------------------------------
   _triggerSoftDrop(dest, amt) {
     const ctx = this.ctx, now = ctx.currentTime;
@@ -1103,33 +1139,33 @@ export class AetherStationEngine {
     src.buffer = this.buffers.impulse;
     const bp = ctx.createBiquadFilter();
     bp.type = 'bandpass';
-    bp.frequency.value = 900 + Math.random() * 1100; // Soft wood/glass raindrop, never harsh
+    bp.frequency.value = 860 + Math.random() * 1050; // Soft wood/glass raindrop, never harsh
     bp.Q.value = 2.0 + Math.random() * 1.4;
     const pan = ctx.createStereoPanner();
     pan.pan.value = (Math.random() * 2 - 1) * 0.75;
     const env = ctx.createGain();
-    const peak = amt * 0.095 * (0.4 + Math.random() * 0.6);
+    const peak = amt * 0.21 * (0.45 + Math.random() * 0.55);
     env.gain.setValueAtTime(0.0001, now);
     env.gain.exponentialRampToValueAtTime(peak, now + 0.004);
-    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.024);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.028);
     src.connect(bp); bp.connect(pan); pan.connect(env); env.connect(dest);
-    src.start(now); src.stop(now + 0.03);
+    src.start(now); src.stop(now + 0.034);
   }
 
   _triggerWarmCrackle(dest, amt) {
     const ctx = this.ctx, now = ctx.currentTime;
     const src = ctx.createBufferSource();
     src.buffer = this.buffers.impulse;
-    const isPop = Math.random() < 0.28;
+    const isPop = Math.random() < 0.32;
     const bp = ctx.createBiquadFilter();
     bp.type = 'bandpass';
-    bp.frequency.value = isPop ? 750 + Math.random() * 900 : 1500 + Math.random() * 1400;
-    bp.Q.value = 1.6;
+    bp.frequency.value = isPop ? 720 + Math.random() * 880 : 1450 + Math.random() * 1350;
+    bp.Q.value = 1.5;
     const pan = ctx.createStereoPanner();
-    pan.pan.value = (Math.random() * 2 - 1) * 0.6;
+    pan.pan.value = (Math.random() * 2 - 1) * 0.62;
     const env = ctx.createGain();
-    const peak = amt * (isPop ? 0.34 : 0.16) * (0.35 + Math.random() * 0.65);
-    const dur = isPop ? 0.026 : 0.012;
+    const peak = amt * (isPop ? 0.58 : 0.30) * (0.42 + Math.random() * 0.58);
+    const dur = isPop ? 0.030 : 0.015;
     env.gain.setValueAtTime(peak, now);
     env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
     src.connect(bp); bp.connect(pan); pan.connect(env); env.connect(dest);
@@ -1138,9 +1174,9 @@ export class AetherStationEngine {
 
   _triggerDistantAnvil(dest, amt) {
     const ctx = this.ctx, now = ctx.currentTime;
-    // Soft distant hammer-on-anvil ring bathed in reverb
-    [0, 0.55].forEach((off, idx) => {
-      if (idx === 1 && Math.random() < 0.4) return;
+    // Resonant hammer-on-anvil ring bathed in reverb
+    [0, 0.52].forEach((off, idx) => {
+      if (idx === 1 && Math.random() < 0.35) return;
       const t = now + off;
       [1160, 1745].forEach((f, i) => {
         const osc = ctx.createOscillator();
@@ -1148,12 +1184,12 @@ export class AetherStationEngine {
         osc.frequency.value = f * (0.98 + Math.random() * 0.04);
         const env = ctx.createGain();
         env.gain.setValueAtTime(0.0001, t);
-        env.gain.linearRampToValueAtTime(amt * (i === 0 ? 0.045 : 0.022), t + 0.006);
-        env.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
+        env.gain.linearRampToValueAtTime(amt * (i === 0 ? 0.14 : 0.072), t + 0.006);
+        env.gain.exponentialRampToValueAtTime(0.0001, t + 1.5);
         osc.connect(env);
         env.connect(dest);
         env.connect(this.reverbSend);
-        osc.start(t); osc.stop(t + 1.5);
+        osc.start(t); osc.stop(t + 1.6);
       });
     });
   }
@@ -1166,16 +1202,16 @@ export class AetherStationEngine {
     src.loop = true;
     const bp = ctx.createBiquadFilter();
     bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(480, now);
-    bp.frequency.linearRampToValueAtTime(260, now + dur); // subtle Doppler drop!
-    bp.Q.value = 1.1;
+    bp.frequency.setValueAtTime(520, now);
+    bp.frequency.linearRampToValueAtTime(250, now + dur); // Doppler drop
+    bp.Q.value = 1.05;
     const pan = ctx.createStereoPanner();
     const dir = Math.random() < 0.5 ? -1 : 1;
     pan.pan.setValueAtTime(-0.85 * dir, now);
     pan.pan.linearRampToValueAtTime(0.85 * dir, now + dur);
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, now);
-    env.gain.linearRampToValueAtTime(amt * 0.22, now + dur * 0.45);
+    env.gain.linearRampToValueAtTime(amt * 0.48, now + dur * 0.45);
     env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
     src.connect(bp); bp.connect(pan); pan.connect(env); env.connect(dest);
     src.start(now, Math.random() * 5); src.stop(now + dur + 0.1);
@@ -1183,11 +1219,11 @@ export class AetherStationEngine {
 
   _trigger8BitCityFx(dest, amt) {
     const ctx = this.ctx, now = ctx.currentTime;
-    // Nostalgic soft pixel crosswalk chime or distant arcade power-up ping
+    // Nostalgic pixel crosswalk chime or arcade power-up ping
     const notes = Math.random() < 0.5 ? [72, 76] : [79, 84, 79];
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.value = 2600;
+    lp.frequency.value = 2800;
     const pan = ctx.createStereoPanner();
     pan.pan.value = (Math.random() * 2 - 1) * 0.7;
     lp.connect(pan); pan.connect(dest); pan.connect(this.reverbSend);
@@ -1199,10 +1235,10 @@ export class AetherStationEngine {
       osc.frequency.value = midiToFreq(m);
       const env = ctx.createGain();
       env.gain.setValueAtTime(0.0001, t);
-      env.gain.linearRampToValueAtTime(amt * 0.045, t + 0.006);
-      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+      env.gain.linearRampToValueAtTime(amt * 0.125, t + 0.006);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
       osc.connect(env); env.connect(lp);
-      osc.start(t); osc.stop(t + 0.16);
+      osc.start(t); osc.stop(t + 0.18);
     });
   }
 
@@ -1210,7 +1246,7 @@ export class AetherStationEngine {
     const ctx = this.ctx, now = ctx.currentTime;
     const car = ctx.createOscillator();
     car.type = 'sine';
-    car.frequency.value = 3950 + Math.random() * 380;
+    car.frequency.value = 3850 + Math.random() * 360;
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
     lp.frequency.value = 4600;
@@ -1218,7 +1254,7 @@ export class AetherStationEngine {
     pan.pan.value = (Math.random() * 2 - 1) * 0.8;
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, now);
-    const vol = amt * 0.05;
+    const vol = amt * 0.115;
     let t = now + 0.02;
     for (let i = 0; i < 3; i++) {
       env.gain.setValueAtTime(0.0001, t);
@@ -1236,12 +1272,12 @@ export class AetherStationEngine {
     src.buffer = this.buffers.impulse;
     const bp = ctx.createBiquadFilter();
     bp.type = 'bandpass';
-    bp.frequency.value = 2200 + Math.random() * 1400;
+    bp.frequency.value = 2100 + Math.random() * 1400;
     const env = ctx.createGain();
-    env.gain.setValueAtTime(amt * (0.04 + Math.random() * 0.08), now);
-    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.006);
+    env.gain.setValueAtTime(amt * (0.11 + Math.random() * 0.16), now);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.007);
     src.connect(bp); bp.connect(env); env.connect(dest);
-    src.start(now); src.stop(now + 0.01);
+    src.start(now); src.stop(now + 0.012);
   }
 
   _triggerRailClack(dest, amt) {
@@ -1252,13 +1288,13 @@ export class AetherStationEngine {
       src.buffer = this.buffers.impulse;
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.value = idx === 0 ? 210 : 175;
+      lp.frequency.value = idx === 0 ? 250 : 205;
       const env = ctx.createGain();
       env.gain.setValueAtTime(0.0001, t);
-      env.gain.linearRampToValueAtTime(amt * (idx === 0 ? 0.3 : 0.22), t + 0.008);
-      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.055);
+      env.gain.linearRampToValueAtTime(amt * (idx === 0 ? 0.58 : 0.44), t + 0.008);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.062);
       src.connect(lp); lp.connect(env); env.connect(dest);
-      src.start(t); src.stop(t + 0.06);
+      src.start(t); src.stop(t + 0.07);
     });
   }
 
@@ -1266,16 +1302,16 @@ export class AetherStationEngine {
     const ctx = this.ctx, now = ctx.currentTime;
     const osc = ctx.createOscillator();
     osc.type = 'triangle';
-    osc.frequency.setValueAtTime(tock ? 410 : 530, now);
-    osc.frequency.exponentialRampToValueAtTime(140, now + 0.014);
+    osc.frequency.setValueAtTime(tock ? 420 : 545, now);
+    osc.frequency.exponentialRampToValueAtTime(145, now + 0.015);
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.value = 1100;
+    lp.frequency.value = 1250;
     const env = ctx.createGain();
-    env.gain.setValueAtTime(amt * 0.16, now);
-    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.022);
+    env.gain.setValueAtTime(amt * 0.34, now);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.026);
     osc.connect(lp); lp.connect(env); env.connect(dest);
-    osc.start(now); osc.stop(now + 0.028);
+    osc.start(now); osc.stop(now + 0.032);
   }
 
   _triggerThunder(dest, amt) {
@@ -1286,16 +1322,16 @@ export class AetherStationEngine {
     src.loop = true;
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(160 + Math.random() * 50, now);
-    lp.frequency.exponentialRampToValueAtTime(52, now + dur);
+    lp.frequency.setValueAtTime(185 + Math.random() * 55, now);
+    lp.frequency.exponentialRampToValueAtTime(55, now + dur);
     const pan = ctx.createStereoPanner();
     pan.pan.value = (Math.random() * 2 - 1) * 0.55;
     const env = ctx.createGain();
-    const pk = amt * 0.62;
+    const pk = amt * 0.96;
     env.gain.setValueAtTime(0.0001, now);
     env.gain.exponentialRampToValueAtTime(pk, now + 0.42);
-    env.gain.exponentialRampToValueAtTime(pk * 0.45, now + 1.5);
-    env.gain.exponentialRampToValueAtTime(pk * 0.65, now + 2.2);
+    env.gain.exponentialRampToValueAtTime(pk * 0.48, now + 1.5);
+    env.gain.exponentialRampToValueAtTime(pk * 0.72, now + 2.2);
     env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
     src.connect(lp); lp.connect(pan); pan.connect(env); env.connect(dest);
     src.start(now, Math.random() * 6); src.stop(now + dur + 0.1);
@@ -1308,9 +1344,9 @@ export class AetherStationEngine {
     const pan = ctx.createStereoPanner();
     pan.pan.value = (Math.random() * 2 - 1) * 0.65;
     const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass'; lp.frequency.value = 1100;
+    lp.type = 'lowpass'; lp.frequency.value = 1250;
     lp.connect(pan); pan.connect(dest); pan.connect(this.reverbSend);
-    // Classic 16-bit RPG woodland owl: soft "hoo... hoo-hooo"
+    // Classic 16-bit RPG woodland owl: clear warm "hoo... hoo-hooo"
     [[0, 0.24, base, base * 0.96], [0.46, 0.18, base * 1.03, base], [0.72, 0.42, base, base * 0.87]].forEach(([off, dur, f0, f1]) => {
       const t = now + off;
       const osc = ctx.createOscillator();
@@ -1319,7 +1355,7 @@ export class AetherStationEngine {
       osc.frequency.exponentialRampToValueAtTime(f1, t + dur);
       const env = ctx.createGain();
       env.gain.setValueAtTime(0.0001, t);
-      env.gain.linearRampToValueAtTime(amt * 0.11, t + 0.045);
+      env.gain.linearRampToValueAtTime(amt * 0.24, t + 0.045);
       env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
       osc.connect(env); env.connect(lp);
       osc.start(t); osc.stop(t + dur + 0.04);
@@ -1332,9 +1368,9 @@ export class AetherStationEngine {
     const dur = 3.2;
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(340, now);
-    lp.frequency.linearRampToValueAtTime(680, now + 1.1);
-    lp.frequency.linearRampToValueAtTime(280, now + dur);
+    lp.frequency.setValueAtTime(380, now);
+    lp.frequency.linearRampToValueAtTime(760, now + 1.1);
+    lp.frequency.linearRampToValueAtTime(300, now + dur);
     const pan = ctx.createStereoPanner();
     pan.pan.value = (Math.random() * 2 - 1) * 0.5;
     lp.connect(pan); pan.connect(dest); pan.connect(this.reverbSend);
@@ -1343,9 +1379,9 @@ export class AetherStationEngine {
       osc.setPeriodicWave(idx === 0 ? this.pulse25 : this.waveTri4);
       osc.frequency.value = root * ratio;
       const env = ctx.createGain();
-      const pk = amt * (idx === 0 ? 0.075 : 0.055);
+      const pk = amt * (idx === 0 ? 0.19 : 0.13);
       env.gain.setValueAtTime(0.0001, now);
-      env.gain.linearRampToValueAtTime(pk, now + 0.85);
+      env.gain.linearRampToValueAtTime(pk, now + 0.82);
       env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
       osc.connect(env); env.connect(lp);
       osc.start(now); osc.stop(now + dur + 0.1);
@@ -1357,7 +1393,7 @@ export class AetherStationEngine {
     const pan = ctx.createStereoPanner();
     pan.pan.value = (Math.random() * 2 - 1) * 0.72;
     const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass'; lp.frequency.value = 2100;
+    lp.type = 'lowpass'; lp.frequency.value = 2300;
     lp.connect(pan); pan.connect(dest); pan.connect(this.reverbSend);
     const osc = ctx.createOscillator();
     osc.setPeriodicWave(this.waveTri4);
@@ -1365,7 +1401,7 @@ export class AetherStationEngine {
     osc.frequency.exponentialRampToValueAtTime(920, now + 0.72);
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, now);
-    env.gain.linearRampToValueAtTime(amt * 0.065, now + 0.08);
+    env.gain.linearRampToValueAtTime(amt * 0.17, now + 0.08);
     env.gain.exponentialRampToValueAtTime(0.0001, now + 0.78);
     osc.connect(env); env.connect(lp);
     osc.start(now); osc.stop(now + 0.85);
@@ -1379,20 +1415,20 @@ export class AetherStationEngine {
       const src = ctx.createBufferSource();
       src.buffer = this.buffers.lfsr7;
       const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass'; bp.frequency.value = 1800 + Math.random() * 1400; bp.Q.value = 2.6;
+      bp.type = 'bandpass'; bp.frequency.value = 1750 + Math.random() * 1350; bp.Q.value = 2.4;
       const pan = ctx.createStereoPanner();
       pan.pan.value = (Math.random() * 2 - 1) * 0.65;
       const env = ctx.createGain();
-      env.gain.setValueAtTime(amt * 0.085, t);
-      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.022);
+      env.gain.setValueAtTime(amt * 0.22, t);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.026);
       src.connect(bp); bp.connect(pan); pan.connect(env); env.connect(dest);
-      src.start(t, Math.random()); src.stop(t + 0.028);
+      src.start(t, Math.random()); src.stop(t + 0.032);
     }
   }
 
   _triggerPageTurn(dest, amt) {
     const ctx = this.ctx, now = ctx.currentTime;
-    // Soft double-swish of turning a heavy archival page (band-passed LFSR)
+    // Crisp double-swish of turning a heavy archival page (band-passed LFSR)
     [0, 0.14].forEach((off, idx) => {
       const t = now + off;
       const dur = idx === 0 ? 0.14 : 0.19;
@@ -1402,12 +1438,12 @@ export class AetherStationEngine {
       bp.type = 'bandpass';
       bp.frequency.setValueAtTime(idx === 0 ? 1100 : 1450, t);
       bp.frequency.linearRampToValueAtTime(idx === 0 ? 1650 : 900, t + dur);
-      bp.Q.value = 1.8;
+      bp.Q.value = 1.65;
       const pan = ctx.createStereoPanner();
-      pan.pan.value = idx === 0 ? -0.22 : 0.22;
+      pan.pan.value = idx === 0 ? -0.26 : 0.26;
       const env = ctx.createGain();
       env.gain.setValueAtTime(0.0001, t);
-      env.gain.linearRampToValueAtTime(amt * (idx === 0 ? 0.095 : 0.12), t + dur * 0.4);
+      env.gain.linearRampToValueAtTime(amt * (idx === 0 ? 0.24 : 0.29), t + dur * 0.4);
       env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
       src.connect(bp); bp.connect(pan); pan.connect(env); env.connect(dest);
       src.start(t, Math.random() * 2); src.stop(t + dur + 0.02);
@@ -1422,29 +1458,29 @@ export class AetherStationEngine {
       pan.pan.value = (Math.random() * 2 - 1) * 0.55;
       pan.connect(dest); pan.connect(this.reverbSend);
       [0, 0.13].forEach((off, idx) => {
-        if (idx === 1 && Math.random() < 0.45) return;
+        if (idx === 1 && Math.random() < 0.4) return;
         const t = now + off;
         [2350, 3680].forEach((f, i) => {
           const osc = ctx.createOscillator();
           osc.type = 'sine';
           osc.frequency.value = f * (0.97 + Math.random() * 0.06);
           const env = ctx.createGain();
-          env.gain.setValueAtTime(amt * (i === 0 ? 0.055 : 0.028), t);
-          env.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+          env.gain.setValueAtTime(amt * (i === 0 ? 0.145 : 0.075), t);
+          env.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
           osc.connect(env); env.connect(pan);
-          osc.start(t); osc.stop(t + 0.13);
+          osc.start(t); osc.stop(t + 0.14);
         });
       });
     } else {
-      // Soft distant espresso steam puff
+      // Warm cafe espresso steam puff
       const dur = 0.65;
       const src = ctx.createBufferSource();
       src.buffer = this.buffers.lfsr;
       const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass'; bp.frequency.value = 1650; bp.Q.value = 1.2;
+      bp.type = 'bandpass'; bp.frequency.value = 1550; bp.Q.value = 1.2;
       const env = ctx.createGain();
       env.gain.setValueAtTime(0.0001, now);
-      env.gain.linearRampToValueAtTime(amt * 0.09, now + 0.16);
+      env.gain.linearRampToValueAtTime(amt * 0.22, now + 0.16);
       env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
       src.connect(bp); bp.connect(env); env.connect(dest);
       src.start(now, Math.random() * 2); src.stop(now + dur + 0.03);
@@ -1459,24 +1495,24 @@ export class AetherStationEngine {
       const src = ctx.createBufferSource();
       src.buffer = this.buffers.lfsr;
       const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass'; bp.frequency.value = 1400 + Math.random() * 700; bp.Q.value = 2.0;
+      bp.type = 'bandpass'; bp.frequency.value = 1400 + Math.random() * 700; bp.Q.value = 1.9;
       const env = ctx.createGain();
-      env.gain.setValueAtTime(amt * 0.11, t);
-      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.016);
+      env.gain.setValueAtTime(amt * 0.26, t);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.018);
       src.connect(bp); bp.connect(env); env.connect(dest);
-      src.start(t, Math.random() * 2); src.stop(t + 0.02);
+      src.start(t, Math.random() * 2); src.stop(t + 0.024);
       t += 0.085 + Math.random() * 0.07;
     }
-    // Soft tiny retro terminal confirmation blip at end of phrase
-    if (Math.random() < 0.45) {
+    // Tiny retro terminal confirmation blip at end of phrase
+    if (Math.random() < 0.48) {
       const osc = ctx.createOscillator();
       osc.setPeriodicWave(this.pulse25);
       osc.frequency.value = 1046.5;
       const env = ctx.createGain();
-      env.gain.setValueAtTime(amt * 0.035, t + 0.04);
-      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+      env.gain.setValueAtTime(amt * 0.09, t + 0.04);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.13);
       osc.connect(env); env.connect(dest); env.connect(this.reverbSend);
-      osc.start(t + 0.04); osc.stop(t + 0.14);
+      osc.start(t + 0.04); osc.stop(t + 0.15);
     }
   }
 
@@ -1487,7 +1523,7 @@ export class AetherStationEngine {
     const pan = ctx.createStereoPanner();
     pan.pan.value = (Math.random() * 2 - 1) * 0.65;
     const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass'; lp.frequency.value = 2800;
+    lp.type = 'lowpass'; lp.frequency.value = 3000;
     lp.connect(pan); pan.connect(dest); pan.connect(this.delaySend); pan.connect(this.reverbSend);
     pat.forEach((m, i) => {
       const t = now + i * 0.075;
@@ -1496,10 +1532,10 @@ export class AetherStationEngine {
       osc.frequency.value = midiToFreq(m);
       const env = ctx.createGain();
       env.gain.setValueAtTime(0.0001, t);
-      env.gain.linearRampToValueAtTime(amt * 0.052, t + 0.006);
-      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      env.gain.linearRampToValueAtTime(amt * 0.13, t + 0.006);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.17);
       osc.connect(env); env.connect(lp);
-      osc.start(t); osc.stop(t + 0.18);
+      osc.start(t); osc.stop(t + 0.19);
     });
   }
 
@@ -1515,13 +1551,13 @@ export class AetherStationEngine {
       osc.setPeriodicWave(idx === 0 ? this.pulse125 : this.waveTri4);
       osc.frequency.value = idx === 0 ? freq : freq * 1.25;
       const lp = ctx.createBiquadFilter();
-      lp.type = 'lowpass'; lp.frequency.value = 2400;
+      lp.type = 'lowpass'; lp.frequency.value = 2600;
       const env = ctx.createGain();
       env.gain.setValueAtTime(0.0001, t);
-      env.gain.linearRampToValueAtTime(amt * (idx === 0 ? 0.055 : 0.032), t + 0.01);
-      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.36);
+      env.gain.linearRampToValueAtTime(amt * (idx === 0 ? 0.14 : 0.085), t + 0.01);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.38);
       osc.connect(lp); lp.connect(env); env.connect(pan);
-      osc.start(t); osc.stop(t + 0.4);
+      osc.start(t); osc.stop(t + 0.42);
     });
   }
 
@@ -1530,10 +1566,10 @@ export class AetherStationEngine {
     const pan = ctx.createStereoPanner();
     pan.pan.value = (Math.random() * 2 - 1) * 0.78;
     const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass'; lp.frequency.value = 1900;
+    lp.type = 'lowpass'; lp.frequency.value = 2100;
     lp.connect(pan); pan.connect(dest); pan.connect(this.reverbSend);
     [0, 0.42].forEach((off, idx) => {
-      if (idx === 1 && Math.random() < 0.45) return;
+      if (idx === 1 && Math.random() < 0.4) return;
       const t = now + off;
       const osc = ctx.createOscillator();
       osc.setPeriodicWave(this.waveTri4);
@@ -1542,7 +1578,7 @@ export class AetherStationEngine {
       osc.frequency.exponentialRampToValueAtTime(840, t + 0.38);
       const env = ctx.createGain();
       env.gain.setValueAtTime(0.0001, t);
-      env.gain.linearRampToValueAtTime(amt * 0.052, t + 0.07);
+      env.gain.linearRampToValueAtTime(amt * 0.145, t + 0.07);
       env.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
       osc.connect(env); env.connect(lp);
       osc.start(t); osc.stop(t + 0.46);
@@ -1563,11 +1599,11 @@ export class AetherStationEngine {
       pan.pan.value = (Math.random() * 2 - 1) * 0.65;
       const env = ctx.createGain();
       env.gain.setValueAtTime(0.0001, t);
-      env.gain.linearRampToValueAtTime(amt * 0.055, t + 0.01);
-      env.gain.exponentialRampToValueAtTime(0.0001, t + 1.45);
+      env.gain.linearRampToValueAtTime(amt * 0.135, t + 0.01);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 1.5);
       osc.connect(pan); pan.connect(env);
       env.connect(dest); env.connect(this.reverbSend);
-      osc.start(t); osc.stop(t + 1.55);
+      osc.start(t); osc.stop(t + 1.6);
     }
   }
 
@@ -1576,7 +1612,7 @@ export class AetherStationEngine {
     const pan = ctx.createStereoPanner();
     pan.pan.value = (Math.random() * 2 - 1) * 0.75;
     const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass'; lp.frequency.value = 2800;
+    lp.type = 'lowpass'; lp.frequency.value = 2900;
     lp.connect(pan); pan.connect(dest); pan.connect(this.reverbSend);
     const chirps = 2 + Math.floor(Math.random() * 3);
     const base = 1750 + Math.random() * 550;
@@ -1588,21 +1624,21 @@ export class AetherStationEngine {
       osc.frequency.exponentialRampToValueAtTime(base * (i % 2 === 0 ? 1.28 : 0.88), t + 0.075);
       const env = ctx.createGain();
       env.gain.setValueAtTime(0.0001, t);
-      env.gain.linearRampToValueAtTime(amt * 0.042, t + 0.012);
-      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+      env.gain.linearRampToValueAtTime(amt * 0.115, t + 0.012);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.095);
       osc.connect(env); env.connect(lp);
-      osc.start(t); osc.stop(t + 0.11);
+      osc.start(t); osc.stop(t + 0.115);
     }
   }
 
   _triggerAbbeyBell(dest, amt) {
     const ctx = this.ctx, now = ctx.currentTime;
     const root = Math.random() < 0.5 ? 293.66 : 329.63;
-    const dur = 4.2;
+    const dur = 4.4;
     const pan = ctx.createStereoPanner();
     pan.pan.value = (Math.random() * 2 - 1) * 0.4;
     pan.connect(dest); pan.connect(this.reverbSend);
-    [[1, 0.08], [2.01, 0.04], [2.98, 0.02]].forEach(([ratio, weight], idx) => {
+    [[1, 0.19], [2.01, 0.095], [2.98, 0.048]].forEach(([ratio, weight], idx) => {
       const osc = ctx.createOscillator();
       osc.setPeriodicWave(idx === 0 ? this.waveOrgan4 : this.waveTri4);
       osc.frequency.value = root * ratio;
@@ -1620,7 +1656,7 @@ export class AetherStationEngine {
     const pan = ctx.createStereoPanner();
     pan.pan.value = (Math.random() * 2 - 1) * 0.72;
     const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass'; lp.frequency.value = 720;
+    lp.type = 'lowpass'; lp.frequency.value = 780;
     lp.connect(pan); pan.connect(dest); pan.connect(this.reverbSend);
     // Warm cozy 16-bit twilight pond frog double-croak
     [0, 0.22].forEach((off) => {
@@ -1631,10 +1667,10 @@ export class AetherStationEngine {
       osc.frequency.exponentialRampToValueAtTime(215 + Math.random() * 35, t + 0.11);
       const env = ctx.createGain();
       env.gain.setValueAtTime(0.0001, t);
-      env.gain.linearRampToValueAtTime(amt * 0.095, t + 0.025);
-      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
+      env.gain.linearRampToValueAtTime(amt * 0.24, t + 0.025);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
       osc.connect(env); env.connect(lp);
-      osc.start(t); osc.stop(t + 0.17);
+      osc.start(t); osc.stop(t + 0.18);
     });
   }
 
@@ -1650,21 +1686,21 @@ export class AetherStationEngine {
     pan.pan.value = (Math.random() * 2 - 1) * 0.72;
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, now);
-    env.gain.linearRampToValueAtTime(amt * 0.095, now + 0.006);
-    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+    env.gain.linearRampToValueAtTime(amt * 0.23, now + 0.006);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
     osc.connect(pan); pan.connect(env);
     env.connect(dest); env.connect(this.delaySend); env.connect(this.reverbSend);
-    osc.start(now); osc.stop(now + 0.13);
+    osc.start(now); osc.stop(now + 0.14);
   }
 
   _triggerNeonCityChime(dest, amt) {
     const ctx = this.ctx, now = ctx.currentTime;
-    // Nocturnal Japanese/metro crosswalk chime (soft two-note minor-third ding-dong)
+    // Nocturnal Japanese/metro crosswalk chime (two-note minor-third ding-dong)
     const pair = Math.random() < 0.5 ? [76, 72] : [79, 74];
     const pan = ctx.createStereoPanner();
     pan.pan.value = (Math.random() * 2 - 1) * 0.6;
     const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass'; lp.frequency.value = 2200;
+    lp.type = 'lowpass'; lp.frequency.value = 2400;
     lp.connect(pan); pan.connect(dest); pan.connect(this.reverbSend);
     pair.forEach((m, idx) => {
       const t = now + idx * 0.24;
@@ -1673,10 +1709,10 @@ export class AetherStationEngine {
       osc.frequency.value = midiToFreq(m);
       const env = ctx.createGain();
       env.gain.setValueAtTime(0.0001, t);
-      env.gain.linearRampToValueAtTime(amt * 0.055, t + 0.01);
-      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+      env.gain.linearRampToValueAtTime(amt * 0.145, t + 0.01);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.58);
       osc.connect(env); env.connect(lp);
-      osc.start(t); osc.stop(t + 0.6);
+      osc.start(t); osc.stop(t + 0.64);
     });
   }
 
@@ -1690,28 +1726,28 @@ export class AetherStationEngine {
       osc.type = 'sine';
       osc.frequency.value = f * (0.96 + Math.random() * 0.08);
       const env = ctx.createGain();
-      env.gain.setValueAtTime(amt * (idx === 0 ? 0.055 : 0.03), now);
-      env.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+      env.gain.setValueAtTime(amt * (idx === 0 ? 0.145 : 0.08), now);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + 0.17);
       osc.connect(env); env.connect(pan);
-      osc.start(now); osc.stop(now + 0.18);
+      osc.start(now); osc.stop(now + 0.19);
     });
   }
 
   _triggerGarageRadioFx(dest, amt) {
     const ctx = this.ctx, now = ctx.currentTime;
-    // Soft vintage garage AM radio tuning sweep blip
+    // Vintage garage AM radio tuning sweep blip
     const osc = ctx.createOscillator();
     osc.setPeriodicWave(this.waveTri4);
     osc.frequency.setValueAtTime(480 + Math.random() * 400, now);
     osc.frequency.exponentialRampToValueAtTime(920 + Math.random() * 300, now + 0.14);
     const lp = ctx.createBiquadFilter();
-    lp.type = 'bandpass'; lp.frequency.value = 1100; lp.Q.value = 1.6;
+    lp.type = 'bandpass'; lp.frequency.value = 1150; lp.Q.value = 1.5;
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, now);
-    env.gain.linearRampToValueAtTime(amt * 0.05, now + 0.025);
-    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+    env.gain.linearRampToValueAtTime(amt * 0.14, now + 0.025);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
     osc.connect(lp); lp.connect(env); env.connect(dest);
-    osc.start(now); osc.stop(now + 0.22);
+    osc.start(now); osc.stop(now + 0.24);
   }
 
   _triggerTrainWhistle(dest, amt) {
@@ -1721,16 +1757,16 @@ export class AetherStationEngine {
     pan.pan.setValueAtTime(-0.55, now);
     pan.pan.linearRampToValueAtTime(0.55, now + dur);
     const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass'; lp.frequency.value = 1150;
+    lp.type = 'lowpass'; lp.frequency.value = 1280;
     lp.connect(pan); pan.connect(dest); pan.connect(this.reverbSend);
     [311.13, 370.0, 466.16].forEach((f, idx) => {
       const osc = ctx.createOscillator();
       osc.setPeriodicWave(idx === 0 ? this.pulse50 : this.waveTri4);
       osc.frequency.setValueAtTime(f, now);
-      osc.frequency.linearRampToValueAtTime(f * 0.96, now + dur); // subtle Doppler drop!
+      osc.frequency.linearRampToValueAtTime(f * 0.96, now + dur); // Doppler drop
       const env = ctx.createGain();
       env.gain.setValueAtTime(0.0001, now);
-      env.gain.linearRampToValueAtTime(amt * (idx === 0 ? 0.048 : 0.032), now + 0.55);
+      env.gain.linearRampToValueAtTime(amt * (idx === 0 ? 0.135 : 0.088), now + 0.52);
       env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
       osc.connect(env); env.connect(lp);
       osc.start(now); osc.stop(now + dur + 0.1);
@@ -1749,32 +1785,32 @@ export class AetherStationEngine {
       const pan = ctx.createStereoPanner();
       pan.pan.value = -0.45 + i * 0.22;
       const lp = ctx.createBiquadFilter();
-      lp.type = 'lowpass'; lp.frequency.value = 3200;
+      lp.type = 'lowpass'; lp.frequency.value = 3400;
       const env = ctx.createGain();
       env.gain.setValueAtTime(0.0001, t);
-      env.gain.linearRampToValueAtTime(amt * 0.055, t + 0.015);
-      env.gain.exponentialRampToValueAtTime(0.0001, t + 1.3);
+      env.gain.linearRampToValueAtTime(amt * 0.135, t + 0.015);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 1.35);
       osc.connect(lp); lp.connect(pan); pan.connect(env);
       env.connect(dest); env.connect(this.delaySend); env.connect(this.reverbSend);
-      osc.start(t); osc.stop(t + 1.4);
+      osc.start(t); osc.stop(t + 1.45);
     });
   }
 
   _triggerLullabyPulse(dest, amt) {
     const ctx = this.ctx, now = ctx.currentTime;
-    // Ultra-gentle deep pillow sub-pulse + soft starlight breath
+    // Deep pillow sub-pulse + warm breath
     [0, 0.34].forEach((off, idx) => {
       const t = now + off;
       const osc = ctx.createOscillator();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(idx === 0 ? 62 : 52, t);
+      osc.frequency.setValueAtTime(idx === 0 ? 64 : 54, t);
       osc.frequency.exponentialRampToValueAtTime(38, t + 0.22);
       const env = ctx.createGain();
       env.gain.setValueAtTime(0.0001, t);
-      env.gain.linearRampToValueAtTime(amt * (idx === 0 ? 0.14 : 0.095), t + 0.035);
-      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+      env.gain.linearRampToValueAtTime(amt * (idx === 0 ? 0.26 : 0.18), t + 0.035);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
       osc.connect(env); env.connect(dest);
-      osc.start(t); osc.stop(t + 0.36);
+      osc.start(t); osc.stop(t + 0.38);
     });
   }
 
