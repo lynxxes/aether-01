@@ -15,7 +15,7 @@ import {
   AetherStationEngine,
   filterPercentToHz,
   formatHz
-} from './audio-engine.js?v=28';
+} from './audio-engine.js?v=29';
 import { STATION_PIXEL_ART } from './pixel-art.js';
 import { AetherTelemetry, getTelemetryBaseUrl } from './telemetry.js';
 
@@ -67,6 +67,10 @@ function loadState() {
 }
 
 let state = loadState();
+
+// Hardware LCD power & GBA boot state machine ('off' | 'booting' | 'on' | 'shutting-down')
+let powerState = 'off';
+const powerTimers = [];
 
 // In-LCD Game Boy OS navigation state (100% D-Pad + A/B driven)
 let uiMode = 'live'; // 'live' | 'sys-main' | 'sys-fav' | 'sys-stats'
@@ -127,6 +131,8 @@ const dom = {
   sigBars: $('sig-bars'),
 
   // Non-Touch LCD Views
+  lcdScreen: $('lcd-screen'),
+  lcdViewBoot: $('lcd-view-boot'),
   lcdViewLive: $('lcd-view-live'),
   lcdViewSys: $('lcd-view-sys'),
   lcdStnNum: $('lcd-stn-num'),
@@ -409,11 +415,8 @@ function tickSleepTimer() {
     clearInterval(timerInterval);
     timerInterval = null;
     timerStepIdx = 0;
-    audio.pause();
-    syncTransportUI();
-    telemetry.recordTransport(false);
-    dom.lcdSleep.textContent = 'SLP: DONE';
-    setTimeout(() => { if (timerRemainingSec === 0) renderOdometer(); }, 3000);
+    runPowerOffSequence(false);
+    setTimeout(() => { if (timerRemainingSec === 0) renderOdometer(); }, 1000);
   }
 }
 
@@ -565,16 +568,137 @@ function renderSyncTelemetry() {
 }
 
 function syncTransportUI() {
-  const playing = audio.isPlaying;
-  dom.btnPlay.setAttribute('aria-checked', String(playing));
-  dom.swLblOff.classList.toggle('lit', !playing);
-  dom.swLblOn.classList.toggle('lit', playing);
-  dom.lcdLivePill.textContent = playing ? '● ON AIR' : 'STANDBY';
-  if (dom.ledPwr) dom.ledPwr.classList.toggle('on', playing);
-  if (dom.sigBars) dom.sigBars.classList.toggle('live', playing);
+  const powered = powerState === 'booting' || powerState === 'on' || audio.isPlaying;
+  dom.btnPlay.setAttribute('aria-checked', String(powered));
+  dom.swLblOff.classList.toggle('lit', !powered);
+  dom.swLblOn.classList.toggle('lit', powered);
+  dom.lcdLivePill.textContent = audio.isPlaying ? '● ON AIR' : 'STANDBY';
+  if (dom.ledPwr) dom.ledPwr.classList.toggle('on', powered);
+  if (dom.sigBars) dom.sigBars.classList.toggle('live', audio.isPlaying);
   renderOdometer();
   renderSyncTelemetry();
   updateMediaSession();
+}
+
+// ============================================================================
+// REALISTIC GAME BOY ADVANCE POWER-ON FLASH / 16-BIT BOOT / POWER-OFF FLASH
+// ============================================================================
+function clearPowerTimers() {
+  while (powerTimers.length) clearTimeout(powerTimers.pop());
+}
+
+function hintPowerSwitch() {
+  if (!dom.swLblOn) return;
+  dom.swLblOn.classList.remove('hint-pulse');
+  void dom.swLblOn.offsetWidth;
+  dom.swLblOn.classList.add('hint-pulse');
+}
+
+function replayBootSplashAnimations() {
+  if (!dom.lcdViewBoot) return;
+  dom.lcdViewBoot.classList.remove('boot-exit');
+  // Re-trigger every keyframe animation cleanly on subsequent power-on cycles
+  const animated = dom.lcdViewBoot.querySelectorAll('.boot-wordmark span, .boot-shine, .boot-sparkle, .boot-sub-badge, .boot-micro-copy');
+  animated.forEach((el) => {
+    el.style.animation = 'none';
+    void el.offsetWidth;
+    el.style.animation = '';
+  });
+}
+
+async function runPowerOnSequence() {
+  clearPowerTimers();
+  powerState = 'booting';
+  uiMode = 'live';
+
+  // 1. Trigger crisp GBA backlight power-inrush flash + 16-bit AETHER-01 boot splash
+  if (dom.lcdScreen) {
+    dom.lcdScreen.classList.remove('powered-off', 'powering-off', 'powering-on');
+    void dom.lcdScreen.offsetWidth;
+    dom.lcdScreen.classList.add('powering-on');
+  }
+  dom.lcdViewLive.hidden = true;
+  dom.lcdViewSys.hidden = true;
+  if (dom.lcdViewBoot) {
+    dom.lcdViewBoot.hidden = false;
+    replayBootSplashAnimations();
+  }
+
+  // 2. Unlock audio, play 16-bit GBA boot jingle solo, and bloom live station audio right behind it
+  audio.ensureContext();
+  await audio.play(0.95);
+  if (powerState !== 'booting') return;
+  audio.playGbaBootJingle();
+  syncTransportUI();
+  telemetry.recordTransport(true);
+
+  // 3. Cross-fade smoothly from animated AETHER-01 splash into live station broadcast
+  powerTimers.push(setTimeout(() => {
+    if (powerState !== 'booting') return;
+    if (dom.lcdViewBoot) dom.lcdViewBoot.classList.add('boot-exit');
+  }, 1620));
+
+  powerTimers.push(setTimeout(() => {
+    if (powerState !== 'booting') return;
+    powerState = 'on';
+    if (dom.lcdScreen) dom.lcdScreen.classList.remove('powering-on', 'powered-off', 'powering-off');
+    if (dom.lcdViewBoot) {
+      dom.lcdViewBoot.hidden = true;
+      dom.lcdViewBoot.classList.remove('boot-exit');
+    }
+    setUiMode('live');
+    renderStationUI();
+    drawPixelArt();
+    syncTransportUI();
+  }, 1820));
+}
+
+function runPowerOffSequence(playSound = true) {
+  clearPowerTimers();
+  powerState = 'shutting-down';
+
+  // 1. Trigger realistic GBA LCD bias-collapse flash + horizontal discharge line
+  if (dom.lcdScreen) {
+    dom.lcdScreen.classList.remove('powered-off', 'powering-on', 'powering-off');
+    void dom.lcdScreen.offsetWidth;
+    dom.lcdScreen.classList.add('powering-off');
+  }
+
+  // 2. Play GBA speaker capacitor-discharge power-off thump & fade audio out cleanly
+  if (playSound) audio.playGbaPowerOffSound();
+  audio.pause(0.42);
+  syncTransportUI();
+  telemetry.recordTransport(false);
+
+  // 3. Settle cleanly into dark unlit reflective polarizer glass
+  powerTimers.push(setTimeout(() => {
+    if (powerState !== 'shutting-down') return;
+    powerState = 'off';
+    uiMode = 'live';
+    if (dom.lcdScreen) {
+      dom.lcdScreen.classList.remove('powering-off', 'powering-on');
+      dom.lcdScreen.classList.add('powered-off');
+    }
+    if (dom.lcdViewBoot) {
+      dom.lcdViewBoot.hidden = true;
+      dom.lcdViewBoot.classList.remove('boot-exit');
+    }
+    dom.lcdViewLive.hidden = true;
+    dom.lcdViewSys.hidden = true;
+    dom.btnSys.setAttribute('aria-pressed', 'false');
+    syncTransportUI();
+  }, 380));
+}
+
+function setInstantPowerOn() {
+  clearPowerTimers();
+  powerState = 'on';
+  if (dom.lcdScreen) dom.lcdScreen.classList.remove('powered-off', 'powering-off', 'powering-on');
+  if (dom.lcdViewBoot) dom.lcdViewBoot.hidden = true;
+  setUiMode('live');
+  renderStationUI();
+  drawPixelArt();
+  syncTransportUI();
 }
 
 // ============================================================================
@@ -898,16 +1022,23 @@ function bindHardwareControls() {
   // Power slide switch plays heavy powerOn/powerOff latch sound & haptic inside click handler
   bindTactileButton(dom.btnPlay,      null,      null, { skipClickMetric: true, noReleaseSound: true });
 
-  // 1. Top Hardware Power / Play Slide Switch (Heavy clack + subtle warm boot chime on ON!)
+  // Guard helper: while screen power is OFF, physical buttons click & pulse the ON hint
+  const requirePoweredOn = () => {
+    if (powerState === 'on') return true;
+    if (powerState === 'off') hintPowerSwitch();
+    return false;
+  };
+
+  // 1. Top Hardware Power / Play Slide Switch (Realistic GBA flash-on + 16-bit jingle / flash-off!)
   dom.btnPlay.addEventListener('click', async () => {
-    const turningOn = !audio.isPlaying;
+    const turningOn = (powerState === 'off' || powerState === 'shutting-down');
     haptic(turningOn ? 'powerOn' : 'powerOff', { fromDirectTap: true });
-    audio.ensureContext();
-    await audio.togglePlay();
-    audio.playUiClick(turningOn ? 'powerOn' : 'powerOff');
     telemetry.recordClick();
-    syncTransportUI();
-    telemetry.recordTransport(audio.isPlaying);
+    if (turningOn) {
+      await runPowerOnSequence();
+    } else {
+      runPowerOffSequence(true);
+    }
   });
 
   // 2. Game Boy Horizontal 6-Bank Plastic Thumbwheel directly under LCD
@@ -916,6 +1047,7 @@ function bindHardwareControls() {
   let wheelStartX = 0;
   let wheelCaptured = false;
   const updateBankFromX = (clientX, liveRoll = false, fromDirectTap = false) => {
+    if (!requirePoweredOn()) return;
     const rect = dom.bankRoller.getBoundingClientRect();
     const relX = Math.max(0, Math.min(rect.width, clientX - rect.left));
     const norm = Math.max(0, Math.min(0.9999, relX / rect.width));
@@ -962,6 +1094,7 @@ function bindHardwareControls() {
   dom.bankRoller.addEventListener('pointercancel', endWheelDrag);
   dom.bankRoller.addEventListener('wheel', (e) => {
     e.preventDefault();
+    if (!requirePoweredOn()) return;
     haptic('wheel');
     if (uiMode !== 'live') setUiMode('live');
     jumpToBank(currentBankIndex() + (e.deltaY > 0 ? 1 : -1), true);
@@ -970,6 +1103,7 @@ function bindHardwareControls() {
   // 3. Classic Game Boy Cross D-Pad (Sound/haptics fire on pointerdown above!)
   dom.btnDpadUp.addEventListener('click', () => {
     audio.ensureContext();
+    if (!requirePoweredOn()) return;
     if (uiMode === 'live') {
       jumpToBank(currentBankIndex() - 1, false);
     } else if (uiMode === 'sys-main') {
@@ -983,6 +1117,7 @@ function bindHardwareControls() {
 
   dom.btnDpadDown.addEventListener('click', () => {
     audio.ensureContext();
+    if (!requirePoweredOn()) return;
     if (uiMode === 'live') {
       jumpToBank(currentBankIndex() + 1, false);
     } else if (uiMode === 'sys-main') {
@@ -996,6 +1131,7 @@ function bindHardwareControls() {
 
   dom.btnDpadLeft.addEventListener('click', () => {
     audio.ensureContext();
+    if (!requirePoweredOn()) return;
     if (uiMode === 'live') {
       tuneToIndex(state.stationIndex - 1, false);
     } else if (uiMode === 'sys-main') {
@@ -1007,6 +1143,7 @@ function bindHardwareControls() {
 
   dom.btnDpadRight.addEventListener('click', () => {
     audio.ensureContext();
+    if (!requirePoweredOn()) return;
     if (uiMode === 'live') {
       tuneToIndex(state.stationIndex + 1, false);
     } else if (uiMode === 'sys-main') {
@@ -1017,6 +1154,7 @@ function bindHardwareControls() {
   // 4. Widely Spaced Classic Handheld A & B Buttons
   dom.btnGbA.addEventListener('click', () => {
     audio.ensureContext();
+    if (!requirePoweredOn()) return;
     if (uiMode === 'live') {
       let rnd = Math.floor(Math.random() * STATIONS.length);
       if (rnd === state.stationIndex) rnd = (rnd + 1) % STATIONS.length;
@@ -1039,6 +1177,7 @@ function bindHardwareControls() {
 
   dom.btnGbB.addEventListener('click', () => {
     audio.ensureContext();
+    if (!requirePoweredOn()) return;
     if (uiMode === 'live') {
       toggleFavoriteCurrent();
     } else if (uiMode === 'sys-fav' || uiMode === 'sys-stats') {
@@ -1051,11 +1190,16 @@ function bindHardwareControls() {
   // 5. Angled Game Boy SELECT (SYS) & START (SLEEP TIMER) Pills
   dom.btnSys.addEventListener('click', () => {
     audio.ensureContext();
+    if (!requirePoweredOn()) return;
     setUiMode(uiMode === 'live' ? 'sys-main' : 'live');
   });
 
   dom.btnTimer.addEventListener('click', () => {
     audio.ensureContext();
+    if (!requirePoweredOn()) {
+      audio.playUiClick('pill');
+      return;
+    }
     cycleSleepTimer();
   });
 
@@ -1081,17 +1225,17 @@ function startVisualLoops() {
   const buf = new Uint8Array(128);
   let phase = 0;
 
-  // Tick UTC sync clock & subtle 1-bit pixel art animation
+  // Tick UTC sync clock & subtle 1-bit pixel art animation only while screen is powered on
   setInterval(() => {
     animFrameToggle = (animFrameToggle + 1) % 2;
-    if (uiMode === 'live') {
+    if (powerState === 'on' && uiMode === 'live') {
       renderSyncTelemetry();
       drawPixelArt();
     }
   }, 850);
 
   const draw = () => {
-    if (uiMode === 'live') {
+    if (powerState === 'on' && uiMode === 'live') {
       const w = canvas.width;
       const h = canvas.height;
       ctx2d.clearRect(0, 0, w, h);
@@ -1195,15 +1339,29 @@ function updateMediaSession() {
 function initMediaAndSw() {
   audio.onBackgroundTick = () => tickSleepTimer();
   audio.onExternalTransport = () => {
-    syncTransportUI();
+    if (audio.isPlaying && powerState !== 'on' && powerState !== 'booting') {
+      setInstantPowerOn();
+    } else if (!audio.isPlaying && (powerState === 'on' || powerState === 'booting')) {
+      runPowerOffSequence(false);
+    } else {
+      syncTransportUI();
+    }
     telemetry.recordTransport(audio.isPlaying);
   };
 
   if ('mediaSession' in navigator) {
     try {
-      navigator.mediaSession.setActionHandler('play', async () => { await audio.play(); syncTransportUI(); telemetry.recordTransport(true); });
-      navigator.mediaSession.setActionHandler('pause', () => { audio.pause(); syncTransportUI(); telemetry.recordTransport(false); });
-      navigator.mediaSession.setActionHandler('stop', () => { audio.pause(); syncTransportUI(); telemetry.recordTransport(false); });
+      navigator.mediaSession.setActionHandler('play', async () => {
+        await audio.play();
+        setInstantPowerOn();
+        telemetry.recordTransport(true);
+      });
+      navigator.mediaSession.setActionHandler('pause', () => {
+        runPowerOffSequence(false);
+      });
+      navigator.mediaSession.setActionHandler('stop', () => {
+        runPowerOffSequence(false);
+      });
       navigator.mediaSession.setActionHandler('previoustrack', () => tuneToIndex(state.stationIndex - 1, false));
       navigator.mediaSession.setActionHandler('nexttrack', () => tuneToIndex(state.stationIndex + 1, false));
       // Clear seek actions so iOS Lock Screen & CarPlay show a pure LIVE radio indicator
@@ -1237,6 +1395,17 @@ function init() {
   audio.tuneStation(currentStation());
   applyHardwareThemes();
   renderStationUI();
+
+  // Start realistically powered OFF (dark unlit LCD glass) until the user flips POWER ON
+  powerState = 'off';
+  if (dom.lcdScreen) {
+    dom.lcdScreen.classList.remove('powering-on', 'powering-off');
+    dom.lcdScreen.classList.add('powered-off');
+  }
+  if (dom.lcdViewBoot) dom.lcdViewBoot.hidden = true;
+  dom.lcdViewLive.hidden = true;
+  dom.lcdViewSys.hidden = true;
+
   syncTransportUI();
   bindHardwareControls();
   initMediaAndSw();
@@ -1248,7 +1417,7 @@ function init() {
     if (resizeRaf) cancelAnimationFrame(resizeRaf);
     resizeRaf = requestAnimationFrame(() => {
       renderOdometer();
-      drawPixelArt();
+      if (powerState === 'on') drawPixelArt();
     });
   };
   window.addEventListener('resize', onViewportChange, { passive: true });

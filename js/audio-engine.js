@@ -1065,7 +1065,7 @@ export class AetherStationEngine {
     return this.isPlaying;
   }
 
-  async play() {
+  async play(fadeDelaySec = 0) {
     // Must fire synchronously inside user gesture before any await so iOS switches
     // to AVAudioSessionCategoryPlayback even when the physical silent switch is OFF
     this._startIosPlaybackAnchor();
@@ -1079,27 +1079,34 @@ export class AetherStationEngine {
 
     const g = this.transportGain.gain;
     g.cancelScheduledValues(now);
-    g.setValueAtTime(Math.max(0.0001, g.value), now);
-    g.linearRampToValueAtTime(1.0, now + 1.5);
+    const startVal = Math.max(0.0001, g.value);
+    g.setValueAtTime(startVal, now);
+    if (fadeDelaySec > 0) {
+      // Hold station audio silent while the 16-bit GBA boot jingle shines, then bloom smoothly
+      g.setValueAtTime(0.0001, now + fadeDelaySec);
+      g.linearRampToValueAtTime(1.0, now + fadeDelaySec + 1.15);
+    } else {
+      g.linearRampToValueAtTime(1.0, now + 1.2);
+    }
 
     this.lastScheduledBar = -1;
     this.lastScheduledBeat = -1;
     this._startScheduler();
   }
 
-  pause() {
+  pause(fadeSec = 0.42) {
     if (!this.ctx || !this.isPlaying) return;
     const now = this.ctx.currentTime;
     this.isPlaying = false;
 
     const g = this.transportGain.gain;
     g.cancelScheduledValues(now);
-    g.setValueAtTime(g.value, now);
-    g.linearRampToValueAtTime(0.0001, now + 1.5);
+    g.setValueAtTime(Math.max(0.0001, g.value), now);
+    g.linearRampToValueAtTime(0.0001, now + fadeSec);
 
     this._stopScheduler();
-    // Wait until the 1.5s fade-out completes before releasing the iOS playback session
-    this._stopIosPlaybackAnchor(1600);
+    // Wait until the fade-out completes before releasing the iOS playback session
+    this._stopIosPlaybackAnchor(Math.ceil(fadeSec * 1000) + 120);
   }
 
   setSleepFadeRatio(ratio) {
@@ -3790,6 +3797,151 @@ export class AetherStationEngine {
   }
 
   // ==========================================================================
+  // 16-BIT GBA STARTUP BOOT JINGLE & HARDWARE POWER-OFF CAPACITOR THUMP
+  // ==========================================================================
+  playGbaBootJingle() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const trigger = () => {
+      if (!this.ctx || this.ctx.state !== 'running') return;
+      const now = this.ctx.currentTime;
+
+      // Crisp mechanical power slide switch clack (when UI clicks are enabled)
+      if (this.uiClicksEnabled) {
+        this._synthUiSound('powerOn');
+      }
+
+      // Dedicated stereo jingle bus routed cleanly to output (independent of transportGain)
+      const jBus = this.ctx.createGain();
+      jBus.gain.value = 0.42;
+      const jLP = this.ctx.createBiquadFilter();
+      jLP.type = 'lowpass';
+      jLP.frequency.value = 5400;
+      jBus.connect(jLP);
+      jLP.connect(this.ctx.destination);
+
+      // 1. Rising 16-bit crystal arpeggio synced to A-E-T-H-E-R-0-1 letter drops (0.08s -> 0.46s)
+      const arp = [
+        { freq: 523.25, t: 0.08, dur: 0.24, pan: -0.42, vel: 0.24 }, // C5
+        { freq: 783.99, t: 0.165, dur: 0.24, pan: -0.22, vel: 0.26 }, // G5
+        { freq: 987.77, t: 0.25, dur: 0.26, pan: 0.0,   vel: 0.28 }, // B5
+        { freq: 1174.66, t: 0.335, dur: 0.28, pan: 0.22, vel: 0.29 }, // D6
+        { freq: 1318.51, t: 0.42, dur: 0.32, pan: 0.42,  vel: 0.30 }  // E6
+      ];
+      arp.forEach((n) => {
+        const st = now + n.t;
+        const o1 = this.ctx.createOscillator();
+        const o2 = this.ctx.createOscillator();
+        o1.setPeriodicWave(this.waveRhodes4 || this.pulse25);
+        o2.setPeriodicWave(this.pulse125 || this.pulse25);
+        o1.frequency.value = n.freq;
+        o2.frequency.value = n.freq * 2;
+        const g2 = this.ctx.createGain();
+        g2.gain.value = 0.16;
+        const pan = this.ctx.createStereoPanner();
+        pan.pan.value = n.pan;
+        const env = this.ctx.createGain();
+        env.gain.setValueAtTime(0.0001, st);
+        env.gain.linearRampToValueAtTime(n.vel, st + 0.009);
+        env.gain.exponentialRampToValueAtTime(0.0001, st + n.dur);
+        o1.connect(pan); o2.connect(g2); g2.connect(pan);
+        pan.connect(env); env.connect(jBus);
+        o1.start(st); o2.start(st);
+        o1.stop(st + n.dur + 0.04); o2.stop(st + n.dur + 0.04);
+      });
+
+      // 2. Iconic shimmering 16-bit GBA "ba-DING!" chime synced to logo shine glint (0.56s -> 1.65s)
+      const ding = [
+        // Warm pickup "ba-"
+        { freq: 783.99,  t: 0.54, dur: 0.18, pan: -0.15, vel: 0.30, wave: 'rhodes' }, // G5
+        // Shimmering "-DING!" crystalline major-9th bell chord
+        { freq: 1046.50, t: 0.63, dur: 1.02, pan: -0.32, vel: 0.34, wave: 'bell' },   // C6
+        { freq: 1318.51, t: 0.635, dur: 0.98, pan: 0.28, vel: 0.24, wave: 'bell' },   // E6
+        { freq: 1567.98, t: 0.64, dur: 0.94, pan: -0.18, vel: 0.22, wave: 'bell' },   // G6
+        { freq: 2093.00, t: 0.645, dur: 0.88, pan: 0.36, vel: 0.16, wave: 'bell' },   // C7 sparkle
+        // Warm 16-bit triangle foundation chord cushion underneath
+        { freq: 261.63,  t: 0.62, dur: 0.95, pan: 0.0,   vel: 0.28, wave: 'tri' },    // C4
+        { freq: 392.00,  t: 0.625, dur: 0.92, pan: -0.2, vel: 0.18, wave: 'tri' },    // G4
+        { freq: 587.33,  t: 0.63, dur: 0.90, pan: 0.2,   vel: 0.14, wave: 'tri' }     // D5 (add9 warmth!)
+      ];
+
+      ding.forEach((n) => {
+        const st = now + n.t;
+        const o1 = this.ctx.createOscillator();
+        const o2 = this.ctx.createOscillator();
+        if (n.wave === 'tri') {
+          o1.setPeriodicWave(this.waveTri4);
+          o2.type = 'sine';
+          o2.frequency.value = n.freq * 2;
+        } else if (n.wave === 'rhodes') {
+          o1.setPeriodicWave(this.waveRhodes4);
+          o2.type = 'sine';
+          o2.frequency.value = n.freq * 2;
+        } else {
+          // Crystalline 16-bit FM-bell shimmer (detuned stereo overtone)
+          o1.type = 'sine';
+          o2.type = 'sine';
+          o2.frequency.value = n.freq * 2.003;
+        }
+        o1.frequency.value = n.freq;
+
+        const g2 = this.ctx.createGain();
+        g2.gain.setValueAtTime(n.wave === 'bell' ? 0.28 : 0.14, st);
+        g2.gain.exponentialRampToValueAtTime(0.001, st + n.dur * 0.55);
+
+        const pan = this.ctx.createStereoPanner();
+        pan.pan.value = n.pan;
+
+        const env = this.ctx.createGain();
+        env.gain.setValueAtTime(0.0001, st);
+        env.gain.linearRampToValueAtTime(n.vel, st + 0.009);
+        env.gain.exponentialRampToValueAtTime(n.vel * 0.38, st + Math.min(0.28, n.dur * 0.35));
+        env.gain.exponentialRampToValueAtTime(0.0001, st + n.dur);
+
+        o1.connect(pan); o2.connect(g2); g2.connect(pan);
+        pan.connect(env); env.connect(jBus);
+        o1.start(st); o2.start(st);
+        o1.stop(st + n.dur + 0.05); o2.stop(st + n.dur + 0.05);
+      });
+
+      setTimeout(() => {
+        try { jBus.disconnect(); jLP.disconnect(); } catch (_) {}
+      }, 1900);
+    };
+
+    if (ctx.state === 'suspended') {
+      ctx.resume().then(trigger).catch(() => {});
+    } else {
+      trigger();
+    }
+  }
+
+  playGbaPowerOffSound() {
+    const ctx = this.ensureContext();
+    if (!ctx || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+
+    if (this.uiClicksEnabled) {
+      this._synthUiSound('powerOff');
+    }
+
+    // Authentic subtle GBA speaker power-rail discharge "thwup" as voltage collapses
+    const thump = ctx.createOscillator();
+    thump.type = 'sine';
+    thump.frequency.setValueAtTime(94, now);
+    thump.frequency.exponentialRampToValueAtTime(28, now + 0.055);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 260;
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(0.18, now + 0.006);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.068);
+    thump.connect(lp); lp.connect(env); env.connect(ctx.destination);
+    thump.start(now); thump.stop(now + 0.08);
+  }
+
+  // ==========================================================================
   // TACTILE MECHANICAL HANDHELD BUTTON & SWITCH SOUND ENGINE
   // Each physical control has its own authentic ABS/silicone microswitch profile
   // ==========================================================================
@@ -3942,23 +4094,6 @@ export class AetherStationEngine {
       sEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.011);
       snap.connect(bp); bp.connect(sEnv); sEnv.connect(this.uiGain);
       snap.start(now); snap.stop(now + 0.014);
-
-      // Gentle nostalgic 2-note handheld boot chime (B5 -> E6, soft warm sine)
-      const notes = [
-        { freq: 987.77, t: now + 0.055, dur: 0.11, gain: 0.14 },
-        { freq: 1975.53, t: now + 0.135, dur: 0.28, gain: 0.12 }
-      ];
-      notes.forEach((n) => {
-        const o = ctx.createOscillator();
-        o.type = 'sine';
-        o.frequency.value = n.freq;
-        const e = ctx.createGain();
-        e.gain.setValueAtTime(0.0001, n.t);
-        e.gain.linearRampToValueAtTime(n.gain, n.t + 0.008);
-        e.gain.exponentialRampToValueAtTime(0.0001, n.t + n.dur);
-        o.connect(e); e.connect(this.uiGain);
-        o.start(n.t); o.stop(n.t + n.dur + 0.02);
-      });
       return;
     }
 

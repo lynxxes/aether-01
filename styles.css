@@ -1027,11 +1027,291 @@ body {
   flex-direction: column;
   justify-content: space-between;
   gap: 3px;
+  transition: opacity 0.18s ease;
 }
 
 .lcd-view-live[hidden],
-.lcd-view-sys[hidden] {
-  display: none;
+.lcd-view-sys[hidden],
+.lcd-view-boot[hidden] {
+  display: none !important;
+}
+
+/* ============================================================================
+   REALISTIC GAME BOY ADVANCE LCD POWER-OFF / FLASH-ON / BOOT SPLASH / FLASH-OFF
+   ============================================================================ */
+.lcd-power-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border-radius: inherit;
+  opacity: 0;
+  background: radial-gradient(ellipse at 50% 42%, rgba(28, 33, 29, 0.94) 0%, rgba(15, 18, 16, 0.97) 68%, rgba(8, 10, 9, 0.99) 100%);
+  will-change: opacity, background;
+}
+
+.lcd-discharge-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 4px;
+  margin-top: -2px;
+  z-index: 5;
+  opacity: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(220, 245, 232, 0.25) 0%, #f4fff9 50%, rgba(220, 245, 232, 0.25) 100%);
+  box-shadow: 0 0 14px rgba(235, 255, 245, 0.9), 0 0 28px rgba(200, 240, 220, 0.55);
+  transform: scaleX(0.05) scaleY(0.2);
+  will-change: transform, opacity;
+}
+
+/* Powered-OFF: genuine dark matte unlit polarizer glass (zero backlight, zero text) */
+.lcd-screen.powered-off .lcd-power-veil {
+  opacity: 1;
+}
+.lcd-screen.powered-off .lcd-view-live,
+.lcd-screen.powered-off .lcd-view-sys,
+.lcd-screen.powered-off .lcd-view-boot {
+  opacity: 0;
+}
+
+/* Power-ON Flash: crisp GBA cold-cathode backlight power-inrush spike */
+.lcd-screen.powering-on .lcd-power-veil {
+  animation: gbaPowerOnFlash 0.34s cubic-bezier(0.2, 0.85, 0.3, 1) forwards;
+}
+
+@keyframes gbaPowerOnFlash {
+  0% {
+    opacity: 1;
+    background: radial-gradient(ellipse at 50% 42%, rgba(22, 26, 23, 0.97) 0%, rgba(10, 12, 11, 0.99) 100%);
+  }
+  16% {
+    opacity: 0.94;
+    background: radial-gradient(ellipse at 50% 50%, rgba(246, 255, 250, 0.96) 0%, rgba(215, 238, 226, 0.86) 65%, rgba(180, 210, 195, 0.72) 100%);
+  }
+  34% {
+    opacity: 0.36;
+    background: radial-gradient(ellipse at 50% 50%, rgba(240, 252, 246, 0.7) 0%, rgba(200, 225, 212, 0.4) 100%);
+  }
+  100% {
+    opacity: 0;
+    background: transparent;
+  }
+}
+
+/* Power-OFF Flash: iconic GBA LCD bias-collapse flash + shrinking horizontal discharge line */
+.lcd-screen.powering-off .lcd-power-veil {
+  animation: gbaPowerOffVeil 0.38s cubic-bezier(0.22, 0.9, 0.32, 1) forwards;
+}
+.lcd-screen.powering-off .lcd-discharge-bar {
+  animation: gbaDischargeLine 0.38s cubic-bezier(0.18, 0.88, 0.28, 1) forwards;
+}
+
+@keyframes gbaPowerOffVeil {
+  0% {
+    opacity: 0;
+    background: rgba(235, 250, 242, 0.1);
+  }
+  15% {
+    opacity: 0.84;
+    background: radial-gradient(ellipse at 50% 50%, rgba(242, 254, 248, 0.92) 0%, rgba(185, 210, 196, 0.78) 65%, rgba(90, 108, 98, 0.86) 100%);
+  }
+  42% {
+    opacity: 0.98;
+    background: radial-gradient(ellipse at 50% 42%, rgba(28, 33, 29, 0.95) 0%, rgba(15, 18, 16, 0.98) 68%, rgba(8, 10, 9, 0.99) 100%);
+  }
+  100% {
+    opacity: 1;
+    background: radial-gradient(ellipse at 50% 42%, rgba(28, 33, 29, 0.94) 0%, rgba(15, 18, 16, 0.97) 68%, rgba(8, 10, 9, 0.99) 100%);
+  }
+}
+
+@keyframes gbaDischargeLine {
+  0% {
+    opacity: 0;
+    transform: scaleX(1) scaleY(22);
+  }
+  18% {
+    opacity: 0.96;
+    transform: scaleX(1) scaleY(1.35);
+  }
+  56% {
+    opacity: 0.78;
+    transform: scaleX(0.46) scaleY(0.55);
+  }
+  85% {
+    opacity: 0.28;
+    transform: scaleX(0.12) scaleY(0.28);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(0.01) scaleY(0.1);
+  }
+}
+
+/* Animated 16-Bit "AETHER-01" GBA Boot Splash Screen */
+.lcd-view-boot {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  padding: 6px;
+  opacity: 1;
+  transition: opacity 0.2s ease;
+}
+
+.lcd-view-boot.boot-exit {
+  opacity: 0;
+}
+
+.boot-logo-stage {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 10px;
+  overflow: hidden;
+}
+
+.boot-wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  font-size: clamp(22px, 7.2vw, 31px);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  color: var(--lcd-fg);
+  text-shadow:
+    2px 2px 0 var(--lcd-fg-dim),
+    var(--lcd-glow);
+}
+
+.boot-wordmark span {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(-24px) scale(0.82);
+  animation: gbaLetterDrop 0.44s steps(8, end) forwards;
+  animation-delay: calc(85ms + var(--i) * 46ms);
+}
+
+.boot-wordmark .boot-dash {
+  margin: 0 1px;
+  opacity: 0;
+}
+
+.boot-wordmark .boot-num {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes gbaLetterDrop {
+  0% {
+    opacity: 0;
+    transform: translateY(-24px) scale(0.8);
+  }
+  56% {
+    opacity: 1;
+    transform: translateY(3px) scale(1.06, 0.92);
+  }
+  78% {
+    opacity: 1;
+    transform: translateY(-2px) scale(0.98, 1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.boot-shine {
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: -38%;
+  width: 28%;
+  background: linear-gradient(105deg, transparent 0%, rgba(255, 255, 255, 0.52) 48%, transparent 100%);
+  transform: skewX(-18deg);
+  opacity: 0;
+  animation: gbaLogoShine 0.48s ease-out 0.56s forwards;
+}
+
+@keyframes gbaLogoShine {
+  0% {
+    left: -38%;
+    opacity: 0.9;
+  }
+  100% {
+    left: 122%;
+    opacity: 0;
+  }
+}
+
+.boot-sparkle {
+  position: absolute;
+  top: 0;
+  right: 4px;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--lcd-fg);
+  text-shadow: var(--lcd-glow);
+  opacity: 0;
+  transform: scale(0.3) rotate(0deg);
+  animation: gbaSparklePop 0.62s steps(6, end) 0.58s forwards;
+}
+
+@keyframes gbaSparklePop {
+  0%   { opacity: 0; transform: scale(0.3) rotate(0deg); }
+  30%  { opacity: 1; transform: scale(1.25) rotate(45deg); }
+  70%  { opacity: 0.9; transform: scale(0.95) rotate(90deg); }
+  100% { opacity: 0; transform: scale(0.4) rotate(135deg); }
+}
+
+.boot-sub-badge {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 2px;
+  background: var(--lcd-inv-bg);
+  color: var(--lcd-inv-fg);
+  font-size: 7.8px;
+  font-weight: 900;
+  letter-spacing: 0.15em;
+  opacity: 0;
+  transform: translateY(4px);
+  animation: gbaBadgeReveal 0.28s steps(4, end) 0.64s forwards;
+}
+
+.boot-sub-badge sup {
+  font-size: 5.5px;
+  margin-left: 2px;
+}
+
+.boot-micro-copy {
+  font-size: 6.8px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--lcd-fg-dim);
+  opacity: 0;
+  animation: gbaBadgeReveal 0.3s steps(4, end) 0.82s forwards;
+}
+
+@keyframes gbaBadgeReveal {
+  0%   { opacity: 0; transform: translateY(4px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+/* Subtle ON-label hint pulse if user taps a button while console power is OFF */
+.sw-label-on.hint-pulse {
+  animation: pwrHintPulse 0.48s ease-out;
+}
+
+@keyframes pwrHintPulse {
+  0%   { color: var(--accent-hot); text-shadow: 0 0 10px var(--accent-glow); transform: scale(1.12); }
+  100% { color: var(--silk-sub); text-shadow: var(--silk-shadow); transform: scale(1); }
 }
 
 .lcd-header-bar {

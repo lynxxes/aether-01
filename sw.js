@@ -2,16 +2,16 @@
 // AETHER-01 // OFFLINE-FIRST SERVICE WORKER
 // ============================================================================
 
-const CACHE_NAME = 'aether-01-cache-v28';
+const CACHE_NAME = 'aether-01-cache-v29';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=27',
+  './styles.css?v=29',
   './stats.html',
   './stats.css',
   './manifest.json?v=2',
-  './js/app.js?v=28',
-  './js/audio-engine.js?v=28',
+  './js/app.js?v=29',
+  './js/audio-engine.js?v=29',
   './js/presets.js?v=28',
   './js/pixel-art.js',
   './js/telemetry.js',
