@@ -10,12 +10,12 @@ import {
   REALM_BANKS,
   TIMER_STEPS,
   STATIONS
-} from './presets.js';
+} from './presets.js?v=28';
 import {
   AetherStationEngine,
   filterPercentToHz,
   formatHz
-} from './audio-engine.js?v=26';
+} from './audio-engine.js?v=28';
 import { STATION_PIXEL_ART } from './pixel-art.js';
 import { AetherTelemetry, getTelemetryBaseUrl } from './telemetry.js';
 

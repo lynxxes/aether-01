@@ -7,6 +7,177 @@
 const KEY_ROOT_MIDI = { C: 48, D: 50, F: 53, G: 55, A: 57 };
 const PENTA_MAJ = [0, 2, 4, 7, 9];
 const PENTA_MIN = [0, 3, 5, 7, 10];
+const SCALE_MAJ = [0, 2, 4, 5, 7, 9, 11];
+const SCALE_MIN = [0, 2, 3, 5, 7, 8, 10];
+const SCALE_KOTO_MAJ = [0, 2, 5, 7, 9];
+const SCALE_KOTO_MIN = [0, 1, 5, 7, 8];
+
+// Iconic 8-bar Game Boy / GBA JRPG chord progressions (every bass, fifth & tone is strictly diatonic!)
+// Each chord: { bass, fifth, tones: [root, 3rd, 5th, 7th/oct, 9th/add] }
+const JRPG_PROG_MAJ = [
+  // 0: Pokémon Emerald / Golden Sun Town (Imaj9 -> V/7 -> vi9 -> iii7 -> IVmaj9 -> I/3 -> ii9 -> V11)
+  [
+    { bass: 0,  fifth: 7,  tones: [0, 4, 7, 11, 14] },
+    { bass: 11, fifth: 7,  tones: [7, 11, 14, 19, 21] },
+    { bass: 9,  fifth: 4,  tones: [9, 12, 16, 19, 23] },
+    { bass: 4,  fifth: 11, tones: [4, 7, 11, 14, 19] },
+    { bass: 5,  fifth: 12, tones: [5, 9, 12, 16, 19] },
+    { bass: 4,  fifth: 7,  tones: [0, 4, 7, 12, 14] },
+    { bass: 2,  fifth: 9,  tones: [2, 5, 9, 12, 16] },
+    { bass: 7,  fifth: 2,  tones: [7, 11, 14, 17, 21] }
+  ],
+  // 1: Chrono Trigger / Sanctuary Uplift (IVmaj9 -> Vadd9 -> iii7 -> vi9 -> ii9 -> V9 -> Imaj9 -> Iadd9)
+  [
+    { bass: 5,  fifth: 12, tones: [5, 9, 12, 16, 19] },
+    { bass: 7,  fifth: 2,  tones: [7, 11, 14, 19, 21] },
+    { bass: 4,  fifth: 11, tones: [4, 7, 11, 14, 16] },
+    { bass: 9,  fifth: 4,  tones: [9, 12, 16, 19, 21] },
+    { bass: 2,  fifth: 9,  tones: [2, 5, 9, 12, 16] },
+    { bass: 7,  fifth: 2,  tones: [7, 11, 14, 17, 19] },
+    { bass: 0,  fifth: 7,  tones: [0, 4, 7, 11, 14] },
+    { bass: 0,  fifth: 7,  tones: [0, 7, 12, 14, 16] }
+  ],
+  // 2: Zelda / Pastoral Hearth Village (Iadd9 -> IVmaj7 -> vi7 -> Vadd9 -> IVmaj9 -> I/3 -> ii7 -> Vsus4)
+  [
+    { bass: 0,  fifth: 7,  tones: [0, 4, 7, 12, 14] },
+    { bass: 5,  fifth: 12, tones: [5, 9, 12, 16, 19] },
+    { bass: 9,  fifth: 4,  tones: [9, 12, 16, 19, 21] },
+    { bass: 7,  fifth: 2,  tones: [7, 11, 14, 19, 21] },
+    { bass: 5,  fifth: 12, tones: [5, 9, 12, 16, 21] },
+    { bass: 4,  fifth: 7,  tones: [0, 4, 7, 12, 16] },
+    { bass: 2,  fifth: 9,  tones: [2, 5, 9, 12, 14] },
+    { bass: 7,  fifth: 2,  tones: [7, 12, 14, 19, 21] }
+  ],
+  // 3: GBA Skyship / Nostalgic Overworld (Imaj7 -> Vadd9 -> vi9 -> IVmaj7 -> iii7 -> vi7 -> ii9 -> V11)
+  [
+    { bass: 0,  fifth: 7,  tones: [0, 4, 7, 11, 16] },
+    { bass: 7,  fifth: 2,  tones: [7, 11, 14, 19, 21] },
+    { bass: 9,  fifth: 4,  tones: [9, 12, 16, 19, 23] },
+    { bass: 5,  fifth: 12, tones: [5, 9, 12, 16, 19] },
+    { bass: 4,  fifth: 11, tones: [4, 7, 11, 14, 19] },
+    { bass: 9,  fifth: 4,  tones: [9, 12, 16, 19, 21] },
+    { bass: 2,  fifth: 9,  tones: [2, 5, 9, 12, 16] },
+    { bass: 7,  fifth: 2,  tones: [7, 12, 14, 17, 21] }
+  ]
+];
+
+const JRPG_PROG_MIN = [
+  // 0: Final Fantasy VI / Watchtower Heroic (i9 -> bVII6 -> bVImaj7 -> bIIIadd9 -> iv9 -> i/3 -> bVImaj7 -> v7)
+  [
+    { bass: 0,  fifth: 7,  tones: [0, 3, 7, 10, 14] },
+    { bass: 10, fifth: 5,  tones: [10, 14, 17, 22, 24] },
+    { bass: 8,  fifth: 3,  tones: [8, 12, 15, 19, 22] },
+    { bass: 3,  fifth: 10, tones: [3, 7, 10, 14, 17] },
+    { bass: 5,  fifth: 12, tones: [5, 8, 12, 15, 19] },
+    { bass: 3,  fifth: 7,  tones: [0, 3, 7, 12, 14] },
+    { bass: 8,  fifth: 3,  tones: [8, 12, 15, 19, 24] },
+    { bass: 7,  fifth: 2,  tones: [7, 10, 14, 17, 19] }
+  ],
+  // 1: Chrono Trigger / Corridor of Time (i9 -> bVImaj9 -> bIIImaj7 -> bVIIadd9 -> iv9 -> bVImaj7 -> bVII -> v7)
+  [
+    { bass: 0,  fifth: 7,  tones: [0, 3, 7, 12, 14] },
+    { bass: 8,  fifth: 3,  tones: [8, 12, 15, 19, 22] },
+    { bass: 3,  fifth: 10, tones: [3, 7, 10, 14, 19] },
+    { bass: 10, fifth: 5,  tones: [10, 14, 17, 22, 24] },
+    { bass: 5,  fifth: 12, tones: [5, 8, 12, 15, 19] },
+    { bass: 8,  fifth: 3,  tones: [8, 12, 15, 19, 24] },
+    { bass: 10, fifth: 5,  tones: [10, 14, 17, 20, 22] },
+    { bass: 7,  fifth: 2,  tones: [7, 10, 14, 19, 22] }
+  ],
+  // 2: Golden Sun / Twilight Forest (iadd9 -> iv7 -> bVIIadd9 -> bIIImaj7 -> bVImaj9 -> iv9 -> bVII -> i9)
+  [
+    { bass: 0,  fifth: 7,  tones: [0, 3, 7, 10, 14] },
+    { bass: 5,  fifth: 12, tones: [5, 8, 12, 15, 19] },
+    { bass: 10, fifth: 5,  tones: [10, 14, 17, 22, 24] },
+    { bass: 3,  fifth: 10, tones: [3, 7, 10, 14, 19] },
+    { bass: 8,  fifth: 3,  tones: [8, 12, 15, 19, 22] },
+    { bass: 5,  fifth: 12, tones: [5, 8, 12, 15, 17] },
+    { bass: 10, fifth: 5,  tones: [10, 14, 17, 22, 24] },
+    { bass: 0,  fifth: 7,  tones: [0, 3, 7, 12, 14] }
+  ],
+  // 3: Nujabes / Midnight GBA Lo-Fi (i9 -> iv9 -> bVImaj9 -> v9 -> bIIImaj9 -> bVImaj7 -> iv9 -> v7sus4)
+  [
+    { bass: 0,  fifth: 7,  tones: [0, 3, 7, 10, 14] },
+    { bass: 5,  fifth: 12, tones: [5, 8, 12, 15, 19] },
+    { bass: 8,  fifth: 3,  tones: [8, 12, 15, 19, 22] },
+    { bass: 7,  fifth: 2,  tones: [7, 10, 14, 17, 22] },
+    { bass: 3,  fifth: 10, tones: [3, 7, 10, 14, 17] },
+    { bass: 8,  fifth: 3,  tones: [8, 12, 15, 19, 22] },
+    { bass: 5,  fifth: 12, tones: [5, 8, 12, 15, 19] },
+    { bass: 7,  fifth: 2,  tones: [7, 12, 14, 17, 22] }
+  ]
+];
+
+const JRPG_PROG_KOTO_MIN = [
+  { bass: 0, fifth: 7,  tones: [0, 7, 12, 13, 19] },
+  { bass: 5, fifth: 12, tones: [5, 12, 13, 17, 24] },
+  { bass: 8, fifth: 3,  tones: [8, 12, 13, 19, 20] },
+  { bass: 7, fifth: 12, tones: [7, 12, 13, 19, 24] },
+  { bass: 5, fifth: 12, tones: [5, 7, 12, 17, 19] },
+  { bass: 8, fifth: 0,  tones: [8, 12, 13, 20, 24] },
+  { bass: 5, fifth: 12, tones: [5, 12, 17, 19, 24] },
+  { bass: 0, fifth: 7,  tones: [0, 7, 12, 19, 24] }
+];
+
+const JRPG_PROG_KOTO_MAJ = [
+  { bass: 0, fifth: 7,  tones: [0, 7, 12, 14, 19] },
+  { bass: 5, fifth: 12, tones: [5, 9, 12, 14, 19] },
+  { bass: 7, fifth: 2,  tones: [7, 12, 14, 19, 21] },
+  { bass: 0, fifth: 7,  tones: [0, 7, 12, 14, 19] },
+  { bass: 9, fifth: 4,  tones: [9, 12, 14, 19, 21] },
+  { bass: 5, fifth: 12, tones: [5, 9, 12, 14, 17] },
+  { bass: 7, fifth: 2,  tones: [7, 12, 14, 19, 21] },
+  { bass: 0, fifth: 7,  tones: [0, 7, 12, 19, 24] }
+];
+
+// Curated singing JRPG melody rhythm motifs (step s in 0..7 eighths, duration d in eighths)
+const JRPG_RHYTHMS_FLOW = [
+  [{ s: 0, d: 3 }, { s: 3, d: 1 }, { s: 4, d: 2 }, { s: 6, d: 2 }],
+  [{ s: 0, d: 2 }, { s: 2, d: 1 }, { s: 3, d: 1 }, { s: 4, d: 4 }],
+  [{ s: 0, d: 4 }, { s: 4, d: 2 }, { s: 6, d: 1 }, { s: 7, d: 1 }],
+  [{ s: 0, d: 2 }, { s: 2, d: 2 }, { s: 4, d: 3 }, { s: 7, d: 1 }]
+];
+
+const JRPG_RHYTHMS_BOUNCE = [
+  [{ s: 0, d: 1 }, { s: 1, d: 1 }, { s: 2, d: 2 }, { s: 4, d: 3 }, { s: 7, d: 1 }],
+  [{ s: 0, d: 2 }, { s: 2, d: 1 }, { s: 3, d: 2 }, { s: 5, d: 1 }, { s: 6, d: 2 }],
+  [{ s: 0, d: 3 }, { s: 3, d: 1 }, { s: 4, d: 1 }, { s: 5, d: 1 }, { s: 6, d: 2 }],
+  [{ s: 0, d: 2 }, { s: 2, d: 2 }, { s: 4, d: 2 }, { s: 6, d: 1 }, { s: 7, d: 1 }]
+];
+
+const JRPG_RHYTHMS_SERENE = [
+  [{ s: 0, d: 4 }, { s: 4, d: 4 }],
+  [{ s: 0, d: 3 }, { s: 3, d: 2 }, { s: 5, d: 3 }],
+  [{ s: 0, d: 4 }, { s: 4, d: 2 }, { s: 6, d: 2 }],
+  [{ s: 0, d: 5 }, { s: 5, d: 1 }, { s: 6, d: 2 }]
+];
+
+function buildScaleLadder(scale, octMin = 1, octMax = 2) {
+  const out = [];
+  for (let o = octMin; o <= octMax; o++) {
+    for (const deg of scale) out.push(o * 12 + deg);
+  }
+  out.push((octMax + 1) * 12 + scale[0]);
+  return out;
+}
+
+function nearestToneIn(targetSemi, chordTones, minSemi = 12, maxSemi = 31) {
+  let best = clamp(targetSemi, minSemi, maxSemi);
+  let bestDist = 999;
+  for (const t of chordTones) {
+    const pc = ((t % 12) + 12) % 12;
+    for (let oct = 0; oct <= 3; oct++) {
+      const cand = oct * 12 + pc;
+      if (cand < minSemi || cand > maxSemi) continue;
+      const d = Math.abs(cand - targetSemi);
+      if (d < bestDist) {
+        bestDist = d;
+        best = cand;
+      }
+    }
+  }
+  return best;
+}
 
 function midiToFreq(midi) {
   return 440 * Math.pow(2, (midi - 69) / 12);
@@ -565,7 +736,7 @@ export class AetherStationEngine {
 
     // 1. Continuous World Ambience Bus (wind, hearth, rain, surf, city, forest, train)
     const envBus = ctx.createGain();
-    envBus.gain.value = 1.38;
+    envBus.gain.value = 1.18;
     const envFilter = ctx.createBiquadFilter();
     envFilter.type = 'lowpass';
     envFilter.frequency.value = 3400;
@@ -575,7 +746,7 @@ export class AetherStationEngine {
 
     // 2. Discrete World Sound Effects Bus (crackle, owls, horns, anvil, birds, chimes, typing, etc.)
     const sfxBus = ctx.createGain();
-    sfxBus.gain.value = 1.48;
+    sfxBus.gain.value = 1.24;
     const sfxFilter = ctx.createBiquadFilter();
     sfxFilter.type = 'lowpass';
     sfxFilter.frequency.value = 6800;
@@ -583,9 +754,9 @@ export class AetherStationEngine {
     sfxBus.connect(sfxFilter);
     sfxFilter.connect(masterGain);
 
-    // 3. Handheld Music Bus (instruments, chords, arps, reverb & delay)
+    // 3. Handheld Music Bus (multi-voice GBA/GBC JRPG instruments, strings, chords, melody, reverb & delay)
     const musicBus = ctx.createGain();
-    musicBus.gain.value = 0.78;
+    musicBus.gain.value = 0.88;
     const masterFilter = ctx.createBiquadFilter();
     masterFilter.type = 'lowpass';
     masterFilter.frequency.value = filterPercentToHz(68);
@@ -1226,14 +1397,14 @@ export class AetherStationEngine {
       this.envNodes.push(lp, g, uLP, uG);
     }
 
-    // 10. WARM DUSK CRICKETS (clear natural evening chorus)
+    // 10. WARM DISTANT MEADOW CRICKETS (gentle unhurried evening chorus)
     if (env.crickets > 0) {
       const cLoop = () => {
         if (!this.isInitialized || this.currentStation?.num !== stnId) return;
         if (this.isPlaying) this._triggerSoftCricket(sfxGain, env.crickets);
-        this.envTimers.push(setTimeout(cLoop, 1050 + Math.random() * 1850));
+        this.envTimers.push(setTimeout(cLoop, 2400 + Math.random() * 2600));
       };
-      cLoop();
+      this.envTimers.push(setTimeout(cLoop, 1400 + Math.random() * 1400));
     }
 
     // 11. WARM VINYL DUST & RUMBLE
@@ -1488,26 +1659,69 @@ export class AetherStationEngine {
 
   _triggerSoftCricket(dest, amt) {
     const ctx = this.ctx, now = ctx.currentTime;
+    // Warm distant meadow cricket: 2.55-3.05 kHz (avoids harsh 4 kHz ear-canal peak)
+    // with realistic 48 Hz wing-stridulation AM flutter and soft distant reverb diffusion
+    const baseFreq = 2550 + Math.random() * 480;
     const car = ctx.createOscillator();
     car.type = 'sine';
-    car.frequency.value = 3850 + Math.random() * 360;
+    car.frequency.value = baseFreq;
+
+    // Gentle 48 Hz AM flutter simulates organic cricket wing stridulation
+    const amGain = ctx.createGain();
+    amGain.gain.value = 0.68;
+    const amLfo = ctx.createOscillator();
+    amLfo.type = 'sine';
+    amLfo.frequency.value = 46 + Math.random() * 8;
+    const amDepth = ctx.createGain();
+    amDepth.gain.value = 0.30;
+    amLfo.connect(amDepth);
+    amDepth.connect(amGain.gain);
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = baseFreq;
+    bp.Q.value = 1.8;
+
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.value = 4600;
+    lp.frequency.value = 3100;
+
     const pan = ctx.createStereoPanner();
-    pan.pan.value = (Math.random() * 2 - 1) * 0.8;
+    pan.pan.value = (Math.random() * 2 - 1) * 0.78;
+
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, now);
-    const vol = amt * 0.115;
-    let t = now + 0.02;
-    for (let i = 0; i < 3; i++) {
+    const vol = amt * 0.024; // ~5x softer & far gentler than piercing sine
+    const chirps = Math.random() < 0.45 ? 2 : 3;
+    let t = now + 0.03;
+    for (let i = 0; i < chirps; i++) {
+      const cDur = 0.068 + Math.random() * 0.018;
       env.gain.setValueAtTime(0.0001, t);
-      env.gain.linearRampToValueAtTime(vol, t + 0.015);
-      env.gain.linearRampToValueAtTime(0.0001, t + 0.1);
-      t += 0.15;
+      env.gain.linearRampToValueAtTime(vol * (0.85 + Math.random() * 0.25), t + 0.016);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + cDur);
+      t += cDur + 0.065;
     }
-    car.connect(lp); lp.connect(pan); pan.connect(env); env.connect(dest);
-    car.start(now); car.stop(t + 0.05);
+
+    // Distance mix: mostly warm reverb tail so crickets sit softly in the meadow behind the music
+    const drySend = ctx.createGain();
+    drySend.gain.value = 0.35;
+    const wetSend = ctx.createGain();
+    wetSend.gain.value = 0.75;
+
+    car.connect(amGain);
+    amGain.connect(bp);
+    bp.connect(lp);
+    lp.connect(pan);
+    pan.connect(env);
+    env.connect(drySend);
+    drySend.connect(dest);
+    if (this.reverbSend) {
+      env.connect(wetSend);
+      wetSend.connect(this.reverbSend);
+    }
+
+    car.start(now); amLfo.start(now);
+    car.stop(t + 0.06); amLfo.stop(t + 0.06);
   }
 
   _triggerSoftVinylTick(dest, amt) {
@@ -2269,143 +2483,79 @@ export class AetherStationEngine {
     const root = KEY_ROOT_MIDI[m.key] || 50;
     const isMin = m.mode === 'min';
     const is8Bit = stn.bit === 8;
-    const rng = seededRng(hashSeed(stn.num, barIdx, 17));
-    // Deterministic 16-bar macro-dynamics phrase arc & 4-bar A/B section lift (100% UTC-synced)
-    const phraseLift = 0.86 + 0.28 * Math.sin(((barIdx % 16) / 16) * Math.PI);
-    const sectionB = (Math.floor(barIdx / 4) % 2) === 1;
-    const isTurnaround = (barIdx % 8) === 7;
-    const gainScale = (m.level || 0.6) * phraseLift;
-    // Per-station chord rotation so stations sharing an instrument have distinct progressions!
-    const chordSlot = (barIdx + (stn.num % 4)) % 4;
     const st = m.style;
+    const rng = seededRng(hashSeed(stn.num, barIdx, 17));
 
-    if (st === 'gb-guitar' || st === 'guitar') {
-      const prog = isMin
-        ? (sectionB
-            ? [[5, 8, 12, 17, 20], [3, 7, 10, 15, 19], [8, 12, 15, 20, 24], [7, 10, 14, 19, 22]]
-            : [[0, 3, 7, 12, 15], [8, 12, 15, 20, 24], [3, 7, 10, 15, 19], [7, 10, 14, 19, 22]])
-        : (sectionB
-            ? [[5, 9, 12, 17, 21], [0, 4, 7, 12, 16], [9, 12, 16, 21, 24], [7, 11, 14, 19, 23]]
-            : [[0, 4, 7, 12, 16], [7, 11, 14, 19, 23], [9, 12, 16, 21, 24], [5, 9, 12, 17, 21]]);
-      this._playHandheldGuitarBar(time, root, prog[chordSlot], barDur, gainScale, is8Bit, sectionB, isTurnaround, rng);
-      return;
-    }
+    // 16-bar JRPG song form: 0=A1 (intro theme), 1=A2 (full answer), 2=B1 (soaring chorus), 3=B2 (climax & cadence)
+    const barIn16 = ((barIdx % 16) + 16) % 16;
+    const barIn8 = barIn16 % 8;
+    const sectionIdx = Math.floor(barIn16 / 4);
+    const sectionB = sectionIdx >= 2;
+    const isTurnaround = barIn8 === 7;
 
-    if (st === 'gb-harp' || st === 'lute') {
-      const prog = isMin
-        ? (sectionB
-            ? [[3, 10, 15, 19, 22], [10, 14, 17, 22, 26], [8, 12, 15, 20, 24], [7, 11, 14, 19, 22]]
-            : [[0, 7, 12, 15, 19], [10, 14, 17, 22, 26], [8, 12, 15, 20, 24], [7, 10, 14, 19, 22]])
-        : (sectionB
-            ? [[9, 12, 16, 21, 24], [5, 9, 12, 17, 21], [7, 11, 14, 19, 23], [0, 7, 12, 16, 19]]
-            : [[0, 7, 12, 16, 19], [5, 9, 12, 17, 21], [7, 11, 14, 19, 23], [0, 7, 14, 16, 21]]);
-      this._playHandheldHarpBar(time, root, prog[chordSlot], barDur, gainScale, is8Bit, sectionB, rng);
-      return;
-    }
+    // Gentle musical phrase arc (breathes naturally across 16 bars, lifts slightly in B1/B2 chorus)
+    const phraseLift = sectionIdx === 0 ? 0.90 : sectionIdx === 1 ? 0.98 : sectionIdx === 2 ? 1.07 : 1.04;
+    const gainScale = (m.level || 0.62) * phraseLift;
 
-    if (st === 'chiptune') {
-      const prog = isMin
-        ? (sectionB
-            ? [[5, 8, 12, 17], [3, 7, 10, 15], [8, 12, 15, 20], [7, 10, 14, 19]]
-            : [[0, 3, 7, 12], [8, 12, 15, 20], [3, 7, 10, 15], [10, 14, 17, 22]])
-        : (sectionB
-            ? [[5, 9, 12, 17], [7, 11, 14, 19], [9, 12, 16, 21], [7, 11, 14, 19]]
-            : [[0, 4, 7, 12], [7, 11, 14, 19], [9, 12, 16, 21], [5, 9, 12, 16]]);
-      this._playChiptuneBar(time, root, prog[chordSlot], barDur, m.drift, isMin, gainScale, is8Bit, sectionB, isTurnaround, rng);
-      return;
-    }
-
-    if (st === 'gb-lofi' || st === 'lofi') {
-      const prog = isMin
-        ? (sectionB
-            ? [[3, 7, 10, 14, 17], [8, 12, 15, 19, 22], [5, 8, 12, 15, 19], [7, 10, 14, 17, 22]]
-            : [[0, 3, 7, 10, 14], [5, 8, 12, 15, 19], [8, 12, 15, 19, 22], [7, 10, 14, 17, 22]])
-        : (sectionB
-            ? [[5, 9, 12, 16, 19], [4, 7, 11, 14, 19], [2, 5, 9, 12, 16], [7, 12, 14, 17, 21]]
-            : [[0, 4, 7, 11, 14], [9, 12, 16, 19, 23], [2, 5, 9, 12, 16], [7, 12, 14, 17, 21]]);
-      this._playHandheldLofiBar(time, root, prog[chordSlot], barDur, isMin, gainScale, is8Bit, sectionB, isTurnaround, rng);
-      return;
-    }
-
-    if (st === 'gb-jazz') {
-      const prog = isMin
-        ? [[0, 3, 7, 10, 14], [5, 8, 12, 15, 19], [2, 5, 8, 12, 15], [7, 11, 14, 17, 22]]
-        : [[2, 5, 9, 12, 16], [7, 11, 14, 17, 21], [0, 4, 7, 11, 14], [9, 12, 16, 19, 23]];
-      this._playHandheldJazzBar(time, root, prog[chordSlot], barDur, isMin, gainScale, is8Bit, sectionB, rng);
-      return;
-    }
-
-    if (st === 'gb-musicbox') {
-      const prog = isMin
-        ? [[0, 3, 7, 12], [8, 12, 15, 19], [5, 8, 12, 17], [7, 10, 14, 19]]
-        : [[0, 4, 7, 12], [9, 12, 16, 21], [5, 9, 12, 17], [7, 11, 14, 19]];
-      this._playHandheldMusicBoxBar(time, root, prog[chordSlot], barDur, isMin, gainScale, is8Bit, sectionB, rng);
-      return;
-    }
-
-    if (st === 'gb-flute') {
-      const prog = isMin
-        ? [[0, 7, 12, 15], [8, 12, 15, 20], [5, 12, 15, 19], [7, 10, 14, 19]]
-        : [[0, 7, 12, 16], [5, 9, 12, 17], [9, 12, 16, 21], [7, 11, 14, 19]];
-      this._playHandheldFluteBar(time, root, prog[chordSlot], barDur, isMin, gainScale, is8Bit, sectionB, rng);
-      return;
-    }
-
-    if (st === 'gb-kalimba') {
-      const prog = isMin
-        ? [[0, 3, 7, 10, 12], [5, 8, 12, 15, 17], [8, 12, 15, 19, 20], [7, 10, 14, 17, 19]]
-        : [[0, 4, 7, 9, 12], [5, 9, 12, 14, 17], [7, 11, 14, 16, 19], [9, 12, 16, 19, 21]];
-      this._playHandheldKalimbaBar(time, root, prog[chordSlot], barDur, isMin, gainScale, is8Bit, sectionB, rng);
-      return;
-    }
-
-    if (st === 'gb-brass') {
-      const prog = isMin
-        ? [[0, 7, 12, 15], [10, 14, 17, 22], [8, 12, 15, 19], [7, 11, 14, 19]]
-        : [[0, 7, 12, 16], [7, 11, 14, 19], [5, 9, 12, 17], [0, 7, 14, 19]];
-      this._playHandheldBrassBar(time, root, prog[chordSlot], barDur, isMin, gainScale, is8Bit, sectionB, rng);
-      return;
-    }
-
+    // Pick a strictly-diatonic 8-bar JRPG chord progression tailored to station style & ID
+    let prog;
+    let scale;
     if (st === 'gb-koto') {
-      // Japanese Hirajoshi / In-Sen evocative pentatonic chords
-      const prog = isMin
-        ? [[0, 7, 12, 13, 19], [5, 12, 13, 17, 24], [8, 12, 15, 19, 20], [7, 12, 14, 19, 24]]
-        : [[0, 7, 12, 14, 19], [5, 9, 12, 14, 19], [7, 12, 14, 19, 21], [0, 7, 12, 16, 19]];
-      this._playHandheldKotoBar(time, root, prog[chordSlot], barDur, isMin, gainScale, is8Bit, sectionB, rng);
-      return;
+      prog = isMin ? JRPG_PROG_KOTO_MIN : JRPG_PROG_KOTO_MAJ;
+      scale = isMin ? SCALE_KOTO_MIN : SCALE_KOTO_MAJ;
+    } else {
+      const bank = isMin ? JRPG_PROG_MIN : JRPG_PROG_MAJ;
+      let progIdx = stn.num % bank.length;
+      if (st === 'gb-lofi' || st === 'lofi' || st === 'gb-jazz') progIdx = isMin ? 3 : 0;
+      else if (st === 'gb-organ' || st === 'worship' || st === 'gb-bell') progIdx = isMin ? 1 : 1;
+      else if (st === 'gb-guitar' || st === 'guitar' || st === 'gb-harp' || st === 'lute') progIdx = (stn.num % 2 === 0) ? 2 : 0;
+      else if (st === 'gb-brass') progIdx = isMin ? 0 : 3;
+      prog = bank[progIdx % bank.length];
+      scale = isMin ? SCALE_MIN : SCALE_MAJ;
     }
 
-    if (st === 'gb-organ' || st === 'worship') {
-      const prog = sectionB
-        ? [[9, 12, 16, 19, 21], [5, 9, 12, 16, 19], [0, 7, 12, 14, 16], [7, 11, 14, 19, 23]]
-        : [[5, 9, 12, 16, 19], [0, 7, 12, 14, 16], [7, 11, 14, 19, 23], [9, 12, 16, 19, 21]];
-      this._playHandheldOrganBar(time, root, prog[chordSlot], barDur, gainScale, is8Bit, sectionB, rng);
-      return;
-    }
+    const chord = prog[barIn8];
+    const nextChord = prog[(barIn8 + 1) % 8];
 
-    if (st === 'gb-bell') {
-      const prog = isMin
-        ? [[0, 7, 12, 15, 19], [8, 12, 15, 19, 24], [5, 12, 15, 19, 22], [7, 14, 19, 22, 26]]
-        : [[0, 7, 14, 16, 19], [5, 12, 14, 17, 21], [9, 12, 16, 19, 23], [7, 11, 14, 19, 23]];
-      this._playHandheldBellBar(time, root, prog[chordSlot], barDur, gainScale, is8Bit, sectionB, rng);
-      return;
-    }
+    // Compose a memorable, strictly-in-key singing JRPG melody phrase for this bar
+    const phraseNotes = this._composeJrpgPhrase(stn, barIdx, barIn8, sectionIdx, chord, nextChord, scale, st);
 
-    if (st === 'gb-synth' || st === 'pads') {
-      const voicings = isMin
-        ? (sectionB
-            ? [[3, 10, 15, 19], [8, 12, 19, 24], [5, 12, 15, 19], [7, 14, 19, 22]]
-            : [[0, 7, 12, 15], [8, 12, 19, 24], [5, 12, 15, 19], [7, 14, 19, 22]])
-        : (sectionB
-            ? [[5, 12, 16, 21], [7, 14, 19, 23], [9, 16, 19, 24], [0, 7, 14, 19]]
-            : [[0, 7, 14, 19], [0, 7, 12, 16], [5, 12, 14, 19], [9, 16, 19, 26]]);
-      this._playHandheldSynthBar(time, root - 12, voicings[chordSlot], barDur, gainScale, is8Bit, sectionB, rng);
-      return;
-    }
+    const ctxObj = {
+      time,
+      root,
+      chord,
+      nextChord,
+      scale,
+      barIdx,
+      barIn8,
+      barDur,
+      drift: m.drift || 'SLOW',
+      isMin,
+      is8Bit,
+      sectionIdx,
+      sectionB,
+      isTurnaround,
+      gainScale,
+      phraseNotes,
+      rng
+    };
 
-    // Default / gb-piano / piano: Flowing handheld felt/GBA piano
-    this._playHandheldPianoBar(time, root, barIdx, chordSlot, barDur, m.drift, isMin, gainScale, is8Bit, sectionB, rng);
+    if (st === 'gb-guitar' || st === 'guitar') { this._playHandheldGuitarBar(ctxObj); return; }
+    if (st === 'gb-harp' || st === 'lute')     { this._playHandheldHarpBar(ctxObj); return; }
+    if (st === 'chiptune')                     { this._playChiptuneBar(ctxObj); return; }
+    if (st === 'gb-lofi' || st === 'lofi')     { this._playHandheldLofiBar(ctxObj); return; }
+    if (st === 'gb-jazz')                      { this._playHandheldJazzBar(ctxObj); return; }
+    if (st === 'gb-musicbox')                  { this._playHandheldMusicBoxBar(ctxObj); return; }
+    if (st === 'gb-flute')                     { this._playHandheldFluteBar(ctxObj); return; }
+    if (st === 'gb-kalimba')                   { this._playHandheldKalimbaBar(ctxObj); return; }
+    if (st === 'gb-brass')                     { this._playHandheldBrassBar(ctxObj); return; }
+    if (st === 'gb-koto')                      { this._playHandheldKotoBar(ctxObj); return; }
+    if (st === 'gb-organ' || st === 'worship') { this._playHandheldOrganBar(ctxObj); return; }
+    if (st === 'gb-bell')                      { this._playHandheldBellBar(ctxObj); return; }
+    if (st === 'gb-synth' || st === 'pads')    { this._playHandheldSynthBar(ctxObj); return; }
+
+    // Default / gb-piano / piano: Multi-voice GBA felt piano & strings ensemble
+    this._playHandheldPianoBar(ctxObj);
   }
 
   // ==========================================================================
@@ -2621,70 +2771,501 @@ export class AetherStationEngine {
   // 14 HANDHELD-RECREATED 8-BIT & 16-BIT INSTRUMENT SYNTHESIZERS
   // ==========================================================================
 
-  // 1. SIMULATED HANDHELD GUITAR (8-bit Wave-RAM pluck or 16-bit acoustic fingerstyle)
-  _playHandheldGuitarBar(time, root, chord, barDur, gainScale, is8Bit, sectionB, isTurnaround, rng) {
+  // ==========================================================================
+  // CORE GAME BOY / GBA JRPG COMPOSITIONAL & MULTI-VOICE ENSEMBLE ENGINE
+  // Composes memorable 16-bar singing motifs (A1 -> A2 -> B1 Chorus -> B2),
+  // strictly diatonic voice-led basslines, lush non-smearing GBA string pads,
+  // expressive delayed-vibrato leads, and Section-B counter-melodies.
+  // ==========================================================================
+  _composeJrpgPhrase(stn, barIdx, barIn8, sectionIdx, chord, nextChord, scale, style) {
+    // 16-bar macro cycle gives each station a memorable signature theme that evolves subtly over time
+    const macroCycle = Math.floor(barIdx / 16);
+    const themeRng = seededRng(hashSeed(stn.num, macroCycle, 91));
+    const barRng = seededRng(hashSeed(stn.num, barIdx, 307));
+
+    // Pick rhythm library matching station energy
+    const isBounce = (style === 'chiptune' || style === 'gb-kalimba');
+    const isSerene = (style === 'gb-organ' || style === 'worship' || style === 'gb-bell' || style === 'gb-synth' || style === 'pads' || style === 'gb-koto');
+    const pool = isBounce ? JRPG_RHYTHMS_BOUNCE : (isSerene ? JRPG_RHYTHMS_SERENE : JRPG_RHYTHMS_FLOW);
+
+    // Call-and-response motif reuse: bars 0 & 4 share Motif A; bars 1 & 5 share Motif B; bars 3 & 7 resolve
+    const motifA = pool[Math.floor(themeRng() * pool.length)];
+    const motifB = pool[Math.floor(themeRng() * pool.length)];
+    const motifC = pool[Math.floor(themeRng() * pool.length)];
+
+    let rhythm;
+    if (barIn8 === 7) {
+      // Full cadence bar: graceful sustained resolution + optional gentle pickup into bar 0
+      rhythm = (sectionIdx === 3 || barRng() < 0.5)
+        ? [{ s: 0, d: 6 }, { s: 6, d: 2 }]
+        : [{ s: 0, d: 4 }, { s: 4, d: 4 }];
+    } else if (barIn8 === 3) {
+      // Half cadence bar: lyrical breathing hold on the dominant/answer
+      rhythm = [{ s: 0, d: 2 }, { s: 2, d: 2 }, { s: 4, d: 4 }];
+    } else if (barIn8 === 0 || barIn8 === 4) {
+      rhythm = motifA;
+    } else if (barIn8 === 1 || barIn8 === 5) {
+      rhythm = motifB;
+    } else {
+      rhythm = motifC;
+    }
+
+    // Build 2-octave strictly diatonic scale ladder (+12..+36 semitones above root)
+    const ladder = buildScaleLadder(scale, 1, 2);
+    const sectionB = sectionIdx >= 2;
+    const minSemi = sectionB ? 16 : 12;
+    const maxSemi = sectionB ? 31 : 26;
+
+    // Anchor bar start cleanly onto a lush chord tone in the appropriate section register
+    const baseAnchor = sectionB ? 23 : 18;
+    const startBias = Math.floor(themeRng() * 5) - 2; // Unique starting contour per station
+    const barContourShift = [0, 2, 4, 2, 1, 3, 5, 0][barIn8];
+    const startTarget = baseAnchor + startBias + barContourShift;
+    let curSemi = nearestToneIn(startTarget, chord.tones, minSemi, maxSemi);
+
+    const findLadderIdx = (semi) => {
+      let bestI = 0, bestD = 999;
+      for (let i = 0; i < ladder.length; i++) {
+        const d = Math.abs(ladder[i] - semi);
+        if (d < bestD) { bestD = d; bestI = i; }
+      }
+      return bestI;
+    };
+
+    const motifDir = (themeRng() < 0.52) ? 1 : -1;
+    const nextAnchor = nearestToneIn(baseAnchor + [0, 2, 4, 2, 1, 3, 5, 0][(barIn8 + 1) % 8], nextChord.tones, minSemi, maxSemi);
+
+    const out = [];
+    let lIdx = findLadderIdx(curSemi);
+    for (let i = 0; i < rhythm.length; i++) {
+      const slot = rhythm[i];
+      let semi;
+      if (i === 0) {
+        semi = curSemi;
+      } else if (i === rhythm.length - 1 && (barIn8 === 3 || barIn8 === 7)) {
+        // Resolve cadence warmly onto a chord root, 3rd, or 5th
+        const resolveTarget = barIn8 === 7 ? (sectionB ? 24 : 19) : (sectionB ? 22 : 17);
+        semi = nearestToneIn(resolveTarget, chord.tones, minSemi, maxSemi);
+        lIdx = findLadderIdx(semi);
+      } else if (slot.s === 4 || slot.d >= 3) {
+        // Strong beats & long held notes always lock onto a consonant chord tone!
+        const stepBias = (i === 1 ? motifDir : -motifDir) * (barRng() < 0.65 ? 2 : 1);
+        const probeIdx = clamp(lIdx + stepBias, 1, ladder.length - 2);
+        semi = nearestToneIn(ladder[probeIdx], chord.tones, minSemi, maxSemi);
+        lIdx = findLadderIdx(semi);
+      } else if (i === rhythm.length - 1 && slot.s >= 6) {
+        // Pickup note on beat 4-and glides stepwise toward next bar's opening chord tone
+        const dirToNext = nextAnchor > ladder[lIdx] ? 1 : (nextAnchor < ladder[lIdx] ? -1 : 0);
+        lIdx = clamp(lIdx + dirToNext, 0, ladder.length - 1);
+        semi = ladder[lIdx];
+      } else {
+        // Expressive stepwise diatonic passing motion (mostly +/-1 scale step, occasional +/-2)
+        const dir = barRng() < 0.62 ? motifDir : -motifDir;
+        const mag = barRng() < 0.78 ? 1 : 2;
+        lIdx = clamp(lIdx + dir * mag, 0, ladder.length - 1);
+        semi = ladder[lIdx];
+      }
+
+      const accent = (slot.s === 0) ? 1.12 : (slot.s === 4 ? 1.04 : (slot.d >= 3 ? 1.0 : 0.88));
+      out.push({ step: slot.s, durSteps: slot.d, semi, accent });
+    }
+    return out;
+  }
+
+  // Warm velvety GBA orchestral strings / soft synth-choir pad (zero chord-overlap smear!)
+  _playJrpgWarmStrings(time, root, chord, barDur, gainScale, is8Bit, levelMult = 1.0, brightBoost = 1.0) {
+    const ctx = this.ctx;
+    const dur = barDur * 1.06; // Clean bar boundary — lets reverb glue chords without mud!
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(420 * brightBoost, time);
+    lp.frequency.linearRampToValueAtTime(Math.min(2400, 1280 * brightBoost), time + dur * 0.42);
+    lp.frequency.linearRampToValueAtTime(520 * brightBoost, time + dur);
+    lp.Q.value = 0.65;
+    lp.connect(this.musicBus);
+    lp.connect(this.reverbSend);
+
+    const voicing = chord.tones.slice(0, 4);
+    voicing.forEach((semi, idx) => {
+      const freq = midiToFreq(root + semi);
+      const oscA = ctx.createOscillator();
+      const oscB = ctx.createOscillator();
+      if (is8Bit) {
+        oscA.setPeriodicWave(this.waveTri4);
+        oscB.setPeriodicWave(this.pulse50);
+      } else {
+        oscA.setPeriodicWave(this.waveOrgan4);
+        oscB.setPeriodicWave(this.waveTri4);
+      }
+      oscA.frequency.value = freq;
+      oscB.frequency.value = freq;
+      oscA.detune.value = (idx % 2 === 0 ? -4.5 : 4.5);
+      oscB.detune.value = (idx % 2 === 0 ? 4.2 : -4.2);
+
+      const mixB = ctx.createGain();
+      mixB.gain.value = is8Bit ? 0.22 : 0.65;
+
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = (idx - 1.5) * 0.28;
+
+      const env = ctx.createGain();
+      const pk = (idx === 0 ? 0.068 : 0.048) * gainScale * levelMult;
+      env.gain.setValueAtTime(0.0001, time);
+      env.gain.linearRampToValueAtTime(pk, time + Math.min(0.28, dur * 0.22));
+      env.gain.setValueAtTime(pk * 0.92, time + dur * 0.78);
+      env.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+      oscA.connect(pan);
+      oscB.connect(mixB); mixB.connect(pan);
+      pan.connect(env); env.connect(lp);
+      oscA.start(time); oscB.start(time);
+      oscA.stop(time + dur + 0.05); oscB.stop(time + dur + 0.05);
+    });
+  }
+
+  // Strictly diatonic GBA / Game Boy Bassline (ZERO out-of-key notes!)
+  _playJrpgBass(time, root, chord, nextChord, scale, barDur, gainScale, is8Bit, mode = 'steady') {
+    const ctx = this.ctx;
+    const eighth = barDur / 8;
+    const b0 = chord.bass;
+    const b5 = chord.fifth;
+    const bOct = b0 + 12;
+
+    const nextB = nextChord ? nextChord.bass : b0;
+    const approach = (() => {
+      const diff = nextB - b0;
+      if (diff === 0) return b5;
+      const stepDown = ((nextB - 2) % 12 + 12) % 12;
+      const stepDown1 = ((nextB - 1) % 12 + 12) % 12;
+      const stepUp = ((nextB + 2) % 12 + 12) % 12;
+      if (scale.includes(stepDown)) return nextB - 2;
+      if (scale.includes(stepDown1)) return nextB - 1;
+      if (scale.includes(stepUp)) return nextB + 2;
+      return b5;
+    })();
+
+    let hits;
+    if (mode === 'bounce') {
+      hits = [
+        { s: 0, d: 1.8, semi: b0, v: 1.0 },
+        { s: 2, d: 1.6, semi: b5, v: 0.78 },
+        { s: 4, d: 1.8, semi: b0, v: 0.92 },
+        { s: 6, d: 1.0, semi: bOct, v: 0.72 },
+        { s: 7, d: 0.9, semi: approach, v: 0.76 }
+      ];
+    } else if (mode === 'walk') {
+      hits = [
+        { s: 0, d: 1.9, semi: b0, v: 1.0 },
+        { s: 2, d: 1.9, semi: chord.tones[1] % 12, v: 0.82 },
+        { s: 4, d: 1.9, semi: b5, v: 0.9 },
+        { s: 6, d: 1.9, semi: approach, v: 0.84 }
+      ];
+    } else if (mode === 'waltz') {
+      hits = [
+        { s: 0, d: 2.8, semi: b0, v: 1.0 },
+        { s: 3, d: 2.2, semi: b5, v: 0.78 },
+        { s: 6, d: 1.9, semi: approach, v: 0.74 }
+      ];
+    } else if (mode === 'pedal') {
+      hits = [
+        { s: 0, d: 4.0, semi: b0, v: 1.0 },
+        { s: 4, d: 3.8, semi: b5, v: 0.76 }
+      ];
+    } else {
+      hits = [
+        { s: 0, d: 3.6, semi: b0, v: 1.0 },
+        { s: 4, d: 2.8, semi: b5, v: 0.82 },
+        { s: 7, d: 1.0, semi: approach, v: 0.68 }
+      ];
+    }
+
+    hits.forEach((h) => {
+      const bt = time + h.s * eighth;
+      const bDur = Math.max(0.16, h.d * eighth * 0.96);
+      let midi = root - 12 + h.semi;
+      while (midi > 52) midi -= 12;
+      while (midi < 36) midi += 12;
+      const freq = midiToFreq(midi);
+
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(this.waveTri4);
+      osc.frequency.value = freq;
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(is8Bit ? Math.min(920, freq * 5.0) : Math.min(720, freq * 4.2), bt);
+      lp.frequency.exponentialRampToValueAtTime(Math.max(170, freq * 1.8), bt + bDur * 0.85);
+
+      const env = ctx.createGain();
+      const pk = 0.21 * h.v * gainScale;
+      env.gain.setValueAtTime(0.0001, bt);
+      env.gain.linearRampToValueAtTime(pk, bt + 0.012);
+      env.gain.setValueAtTime(pk * 0.82, bt + bDur * 0.62);
+      env.gain.exponentialRampToValueAtTime(0.0001, bt + bDur);
+
+      osc.connect(lp); lp.connect(env); env.connect(this.musicBus);
+      osc.start(bt); osc.stop(bt + bDur + 0.04);
+    });
+  }
+
+  // Expressive Singing GBA / Game Boy JRPG Lead Voice with Delayed Vibrato
+  _playJrpgLeadVoice(time, root, phraseNotes, barDur, gainScale, is8Bit, timbre = 'flute', sectionIdx = 0, levelMult = 1.0) {
+    const ctx = this.ctx;
+    const eighth = barDur / 8;
+
+    phraseNotes.forEach((n, idx) => {
+      const t = time + n.step * eighth;
+      const dur = Math.max(0.18, n.durSteps * eighth * 1.02);
+      const midi = root + n.semi;
+      const freq = midiToFreq(midi);
+
+      const osc = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      let mix2Val = 0;
+      let lpStart = 2400;
+      let lpEnd = 1400;
+      let atk = 0.025;
+      let baseVel = 0.145;
+      let useDelay = true;
+      let useWobble = false;
+      let vibDepthRatio = 0.0065;
+
+      if (timbre === 'flute') {
+        osc.setPeriodicWave(is8Bit ? this.pulse50 : this.waveTri4);
+        osc2.type = 'sine';
+        osc2.frequency.value = freq * 2;
+        mix2Val = is8Bit ? 0.14 : 0.18;
+        lpStart = is8Bit ? 2200 : 1950;
+        lpEnd = 1350;
+        atk = 0.045;
+        baseVel = 0.148;
+        vibDepthRatio = 0.0075;
+      } else if (timbre === 'bamboo') {
+        osc.setPeriodicWave(this.waveTri4);
+        osc2.setPeriodicWave(this.pulse50);
+        osc2.frequency.value = freq * 2;
+        mix2Val = 0.12;
+        lpStart = 1850;
+        lpEnd = 1150;
+        atk = 0.055;
+        baseVel = 0.142;
+        vibDepthRatio = 0.0085;
+      } else if (timbre === 'pulse') {
+        osc.setPeriodicWave(this.pulse25);
+        osc2.setPeriodicWave(this.pulse125);
+        osc2.frequency.value = freq;
+        osc2.detune.value = 5.5;
+        mix2Val = 0.32;
+        lpStart = is8Bit ? 3100 : 2500;
+        lpEnd = 1650;
+        atk = 0.012;
+        baseVel = 0.118;
+        vibDepthRatio = 0.006;
+      } else if (timbre === 'rhodes') {
+        osc.setPeriodicWave(this.waveRhodes4);
+        osc2.type = 'sine';
+        osc2.frequency.value = freq * 2;
+        mix2Val = 0.16;
+        lpStart = 2450;
+        lpEnd = 920;
+        atk = 0.014;
+        baseVel = 0.142;
+        useWobble = true;
+        vibDepthRatio = 0.003;
+      } else if (timbre === 'horn') {
+        osc.setPeriodicWave(is8Bit ? this.pulse25 : this.waveOrgan4);
+        osc2.setPeriodicWave(this.waveTri4);
+        osc2.frequency.value = freq;
+        osc2.detune.value = 4.0;
+        mix2Val = 0.45;
+        lpStart = 1750;
+        lpEnd = 1050;
+        atk = 0.055;
+        baseVel = 0.132;
+        vibDepthRatio = 0.006;
+      } else {
+        osc.setPeriodicWave(this.wavePiano4);
+        osc2.setPeriodicWave(is8Bit ? this.pulse125 : this.waveRhodes4);
+        osc2.frequency.value = freq * 2;
+        mix2Val = 0.18;
+        lpStart = Math.min(3400, freq * 4.8);
+        lpEnd = Math.max(580, freq * 1.6);
+        atk = 0.011;
+        baseVel = 0.155;
+        vibDepthRatio = 0.002;
+      }
+
+      if ((timbre === 'flute' || timbre === 'bamboo' || timbre === 'horn') && idx > 0 && n.durSteps >= 3) {
+        osc.frequency.setValueAtTime(freq * 0.985, t);
+        osc.frequency.exponentialRampToValueAtTime(freq, t + 0.045);
+      } else {
+        osc.frequency.value = freq;
+      }
+
+      let vib = null;
+      if (dur >= 0.34 && vibDepthRatio > 0.003) {
+        vib = ctx.createOscillator();
+        vib.type = 'sine';
+        vib.frequency.value = timbre === 'pulse' ? 5.8 : 5.1;
+        const vEnv = ctx.createGain();
+        vEnv.gain.setValueAtTime(0.0001, t);
+        vEnv.gain.setValueAtTime(0.0001, t + 0.13);
+        vEnv.gain.linearRampToValueAtTime(freq * vibDepthRatio, t + Math.min(dur * 0.7, 0.34));
+        vib.connect(vEnv);
+        vEnv.connect(osc.frequency);
+      }
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(lpStart, t);
+      lp.frequency.exponentialRampToValueAtTime(Math.max(420, lpEnd), t + dur);
+
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = (sectionIdx >= 2 ? 0.16 : -0.14) + Math.sin(idx * 0.9) * 0.12;
+
+      const env = ctx.createGain();
+      const pk = baseVel * n.accent * gainScale * levelMult;
+      env.gain.setValueAtTime(0.0001, t);
+      env.gain.linearRampToValueAtTime(pk, t + atk);
+      if (timbre === 'piano' || timbre === 'rhodes') {
+        env.gain.exponentialRampToValueAtTime(pk * 0.42, t + Math.min(dur * 0.65, 0.55));
+        env.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.22);
+      } else {
+        env.gain.setValueAtTime(pk * 0.86, t + dur * 0.72);
+        env.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.08);
+      }
+
+      osc.connect(lp);
+      if (mix2Val > 0) {
+        const g2 = ctx.createGain();
+        g2.gain.value = mix2Val;
+        osc2.connect(g2); g2.connect(lp);
+      }
+      lp.connect(pan); pan.connect(env);
+      if (useWobble) env.connect(this.wobbleSend);
+      else env.connect(this.musicBus);
+      if (useDelay) env.connect(this.delaySend);
+      env.connect(this.reverbSend);
+
+      const stopT = t + dur + 0.28;
+      osc.start(t); osc2.start(t);
+      if (vib) { vib.start(t); vib.stop(stopT); }
+      osc.stop(stopT); osc2.stop(stopT);
+    });
+  }
+
+  // Lush Section A2/B1/B2 Harmony Shadow & Opposite-Channel GBA Counter-Melody!
+  _playJrpgCounterVoice(time, root, phraseNotes, chord, scale, barDur, gainScale, is8Bit, timbre = 'bell', sectionIdx = 2) {
+    if (sectionIdx < 1) return;
+    const ctx = this.ctx;
+    const eighth = barDur / 8;
+    const ladder = buildScaleLadder(scale, 1, 2);
+
+    // 1. In Chorus (B1/B2): warm diatonic lower-3rd harmony voice shadowing held melody notes
+    if (sectionIdx >= 2) {
+      phraseNotes.forEach((n) => {
+        if (n.durSteps < 2) return;
+        const t = time + n.step * eighth + 0.014;
+        const dur = Math.max(0.2, n.durSteps * eighth * 0.94);
+        let idx = ladder.findIndex((s) => s >= n.semi);
+        if (idx < 0) idx = ladder.length - 1;
+        const harmSemi = ladder[Math.max(0, idx - 2)];
+        const freq = midiToFreq(root + harmSemi);
+
+        const osc = ctx.createOscillator();
+        osc.setPeriodicWave(is8Bit ? this.pulse25 : this.waveTri4);
+        osc.frequency.value = freq;
+
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = is8Bit ? 2000 : 1650;
+
+        const pan = ctx.createStereoPanner();
+        pan.pan.value = -0.34;
+
+        const env = ctx.createGain();
+        const pk = 0.068 * gainScale;
+        env.gain.setValueAtTime(0.0001, t);
+        env.gain.linearRampToValueAtTime(pk, t + 0.035);
+        env.gain.setValueAtTime(pk * 0.84, t + dur * 0.72);
+        env.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.06);
+
+        osc.connect(lp); lp.connect(pan); pan.connect(env);
+        env.connect(this.musicBus); env.connect(this.reverbSend);
+        osc.start(t); osc.stop(t + dur + 0.12);
+      });
+    }
+
+    // 2. Delicate sparkling GBA glockenspiel / pizzicato off-beat response echoes
+    const sparkleSteps = sectionIdx >= 2 ? [2, 5, 7] : [3, 7];
+    sparkleSteps.forEach((s, i) => {
+      const t = time + s * eighth;
+      const tone = chord.tones[(i + 2) % chord.tones.length];
+      const freq = midiToFreq(root + 12 + tone);
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(timbre === 'pizz' ? this.wavePluck4 : (is8Bit ? this.pulse125 : this.waveRhodes4));
+      osc.frequency.value = freq;
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = timbre === 'pizz' ? 1900 : 3200;
+
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = i % 2 === 0 ? 0.44 : -0.44;
+
+      const env = ctx.createGain();
+      const pk = (sectionIdx >= 2 ? 0.056 : 0.042) * gainScale;
+      env.gain.setValueAtTime(0.0001, t);
+      env.gain.linearRampToValueAtTime(pk, t + 0.008);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.65);
+
+      osc.connect(lp); lp.connect(pan); pan.connect(env);
+      env.connect(this.musicBus); env.connect(this.delaySend); env.connect(this.reverbSend);
+      osc.start(t); osc.stop(t + 0.72);
+    });
+  }
+
+  // ==========================================================================
+  // 14 MULTI-VOICE GAME BOY / GBA JRPG STATION ARRANGEMENTS
+  // ==========================================================================
+
+  // 1. SIMULATED HANDHELD GUITAR + GBA OCARINA LEAD & WARM STRINGS
+  _playHandheldGuitarBar(c) {
+    const { time, root, chord, nextChord, scale, barDur, gainScale, is8Bit, sectionIdx, sectionB, isTurnaround, phraseNotes, rng } = c;
     const ctx = this.ctx;
     const body = ctx.createBiquadFilter();
     body.type = 'peaking';
-    body.frequency.value = is8Bit ? 240 : 185;
-    body.Q.value = 1.4;
-    body.gain.value = 4.5;
+    body.frequency.value = is8Bit ? 240 : 190;
+    body.Q.value = 1.3;
+    body.gain.value = 4.0;
     body.connect(this.musicBus);
     body.connect(this.reverbSend);
+
+    this._playJrpgBass(time, root, chord, nextChord, scale, barDur, gainScale, is8Bit, 'steady');
+    this._playJrpgWarmStrings(time, root, chord, barDur, gainScale, is8Bit, sectionB ? 1.05 : 0.72);
 
     const patterns = [
       [0, 2, 3, 1, 4, 2, 3, 4],
       [0, 1, 2, 4, 3, 2, 4, 3],
-      [0, 3, 2, 4, 1, 3, 4, 2]
+      [0, 2, 4, 3, 1, 2, 4, 3]
     ];
     const pat = patterns[Math.floor(rng() * patterns.length)];
     const eighth = barDur / 8;
-
-    // Warm alternating thumb bass on beats 1 & 3
-    [0, 4].forEach((bStep, bIdx) => {
-      const bt = time + bStep * eighth;
-      const bassMidi = root - 12 + (bIdx === 0 ? chord[0] : chord[1]);
-      const bFreq = midiToFreq(bassMidi);
-      const bOsc = ctx.createOscillator();
-      bOsc.setPeriodicWave(this.waveTri4);
-      bOsc.frequency.value = bFreq;
-      const bLp = ctx.createBiquadFilter();
-      bLp.type = 'lowpass';
-      bLp.frequency.setValueAtTime(Math.min(1100, bFreq * 4.2), bt);
-      bLp.frequency.exponentialRampToValueAtTime(220, bt + 0.85);
-      const bEnv = ctx.createGain();
-      const bVel = (bIdx === 0 ? 0.21 : 0.16) * gainScale;
-      bEnv.gain.setValueAtTime(0.0001, bt);
-      bEnv.gain.linearRampToValueAtTime(bVel, bt + 0.01);
-      bEnv.gain.exponentialRampToValueAtTime(0.0001, bt + barDur * 0.56);
-      bOsc.connect(bLp); bLp.connect(bEnv); bEnv.connect(body);
-      bOsc.start(bt); bOsc.stop(bt + barDur * 0.6);
-    });
-
     pat.forEach((ci, step) => {
-      if (step > 0 && rng() < 0.03) return;
-      const t = time + step * eighth + (rng() - 0.5) * 0.01;
-      const extraOct = (sectionB && step === 6) ? 12 : 0;
-      const midi = root + chord[ci % chord.length] + extraOct;
+      const t = time + step * eighth + (rng() - 0.5) * 0.008;
+      const midi = root + chord.tones[ci % chord.tones.length];
       const freq = midiToFreq(midi);
-      const dur = is8Bit ? 1.35 : 1.85;
+      const dur = is8Bit ? 1.1 : 1.45;
 
       const oscA = ctx.createOscillator();
       const oscB = ctx.createOscillator();
-      if (is8Bit) {
-        oscA.setPeriodicWave(this.wavePluck4);
-        oscB.setPeriodicWave(this.pulse25);
-      } else {
-        oscA.setPeriodicWave(this.wavePluck4);
-        oscB.type = 'sawtooth';
-      }
-
-      if ((step === 3 && rng() < 0.45) || (isTurnaround && step === 7)) {
-        const startFreq = midiToFreq(midi - 2);
-        oscA.frequency.setValueAtTime(startFreq, t);
-        oscA.frequency.exponentialRampToValueAtTime(freq, t + 0.05);
-        oscB.frequency.setValueAtTime(startFreq, t);
-        oscB.frequency.exponentialRampToValueAtTime(freq, t + 0.05);
+      oscA.setPeriodicWave(this.wavePluck4);
+      oscB.setPeriodicWave(is8Bit ? this.pulse25 : this.waveTri4);
+      if (isTurnaround && step === 7) {
+        oscA.frequency.setValueAtTime(midiToFreq(midi - 2), t);
+        oscA.frequency.exponentialRampToValueAtTime(freq, t + 0.045);
+        oscB.frequency.setValueAtTime(midiToFreq(midi - 2), t);
+        oscB.frequency.exponentialRampToValueAtTime(freq, t + 0.045);
       } else {
         oscA.frequency.value = freq;
         oscB.frequency.value = freq;
@@ -2692,63 +3273,48 @@ export class AetherStationEngine {
       oscB.detune.value = 2.5;
 
       const mixB = ctx.createGain();
-      mixB.gain.value = is8Bit ? 0.34 : 0.24;
-
+      mixB.gain.value = is8Bit ? 0.30 : 0.25;
       const pluckLP = ctx.createBiquadFilter();
       pluckLP.type = 'lowpass';
-      const bright = step % 2 === 0 ? 6.4 : 5.0;
-      pluckLP.frequency.setValueAtTime(Math.min(3400, freq * bright), t);
-      pluckLP.frequency.exponentialRampToValueAtTime(Math.max(380, freq * 1.45), t + 0.55);
-
+      pluckLP.frequency.setValueAtTime(Math.min(3000, freq * 5.2), t);
+      pluckLP.frequency.exponentialRampToValueAtTime(Math.max(380, freq * 1.4), t + 0.5);
       const pan = ctx.createStereoPanner();
-      pan.pan.value = (ci - 2) * 0.16;
+      pan.pan.value = -0.26 + (ci - 2) * 0.1;
 
       const env = ctx.createGain();
-      const accent = (step === 0 || step === 4) ? 1.15 : (step % 2 === 1 ? 0.85 : 1.0);
-      const vel = (0.175 + rng() * 0.045) * accent * gainScale;
+      const accent = (step === 0 || step === 4) ? 1.15 : 0.92;
+      const vel = 0.125 * accent * gainScale;
       env.gain.setValueAtTime(0.0001, t);
       env.gain.linearRampToValueAtTime(vel, t + 0.008);
-      env.gain.exponentialRampToValueAtTime(vel * 0.42, t + 0.42);
+      env.gain.exponentialRampToValueAtTime(vel * 0.38, t + 0.36);
       env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
       oscA.connect(pluckLP); oscB.connect(mixB); mixB.connect(pluckLP);
       pluckLP.connect(pan); pan.connect(env); env.connect(body);
       oscA.start(t); oscB.start(t);
-      oscA.stop(t + dur + 0.05); oscB.stop(t + dur + 0.05);
+      oscA.stop(t + dur + 0.04); oscB.stop(t + dur + 0.04);
     });
+
+    this._playJrpgLeadVoice(time, root, phraseNotes, barDur, gainScale, is8Bit, is8Bit ? 'pulse' : 'flute', sectionIdx, 0.95);
+    this._playJrpgCounterVoice(time, root, phraseNotes, chord, scale, barDur, gainScale, is8Bit, 'pizz', sectionIdx);
   }
 
-  // 2. SIMULATED HANDHELD FANTASY HARP / LUTE
-  _playHandheldHarpBar(time, root, chord, barDur, gainScale, is8Bit, sectionB, rng) {
+  // 2. SIMULATED HANDHELD FANTASY HARP / LUTE + SINGING OCARINA & STRINGS
+  _playHandheldHarpBar(c) {
+    const { time, root, chord, nextChord, scale, barDur, gainScale, is8Bit, sectionIdx, sectionB, phraseNotes, rng } = c;
     const ctx = this.ctx;
-    // Warm sustained bardic drone fifth on beat 1
-    [0, 7].forEach((semi, dIdx) => {
-      const dOsc = ctx.createOscillator();
-      dOsc.setPeriodicWave(this.waveTri4);
-      dOsc.frequency.value = midiToFreq(root - 12 + chord[0] + semi);
-      const dLp = ctx.createBiquadFilter();
-      dLp.type = 'lowpass'; dLp.frequency.value = 760;
-      const dEnv = ctx.createGain();
-      const dPk = (dIdx === 0 ? 0.14 : 0.085) * gainScale;
-      dEnv.gain.setValueAtTime(0.0001, time);
-      dEnv.gain.linearRampToValueAtTime(dPk, time + 0.03);
-      dEnv.gain.exponentialRampToValueAtTime(0.0001, time + barDur * 1.14);
-      dOsc.connect(dLp); dLp.connect(dEnv);
-      dEnv.connect(this.musicBus); dEnv.connect(this.reverbSend);
-      dOsc.start(time); dOsc.stop(time + barDur * 1.18);
-    });
 
-    // Flowing 8-step baroque RPG harp/lute pluck pattern
+    this._playJrpgBass(time, root, chord, nextChord, scale, barDur, gainScale, is8Bit, 'pedal');
+    this._playJrpgWarmStrings(time, root, chord, barDur, gainScale, is8Bit, sectionB ? 1.1 : 0.8);
+
     const steps = 8;
     const stepDur = barDur / steps;
     const order = sectionB ? [0, 2, 4, 3, 2, 4, 1, 3] : [0, 1, 2, 4, 3, 2, 4, 1];
     for (let i = 0; i < steps; i++) {
-      if (i > 0 && rng() < 0.05) continue;
       const t = time + i * stepDur;
-      const semi = chord[order[i] % chord.length];
-      const liftOct = (i === 3 || i === 6 || (sectionB && i === 7)) ? 12 : 0;
-      const freq = midiToFreq(root + semi + liftOct);
-      const dur = 1.9;
+      const semi = chord.tones[order[i] % chord.tones.length];
+      const freq = midiToFreq(root + semi + (i === 4 ? 12 : 0));
+      const dur = 1.5;
 
       const osc = ctx.createOscillator();
       osc.setPeriodicWave(is8Bit ? this.pulse25 : this.wavePluck4);
@@ -2756,14 +3322,14 @@ export class AetherStationEngine {
 
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(Math.min(3000, freq * 5.0), t);
-      lp.frequency.exponentialRampToValueAtTime(440, t + 0.65);
+      lp.frequency.setValueAtTime(Math.min(2800, freq * 4.6), t);
+      lp.frequency.exponentialRampToValueAtTime(440, t + 0.6);
 
       const pan = ctx.createStereoPanner();
-      pan.pan.value = (i % 2 === 0 ? -0.34 : 0.34) + (rng() - 0.5) * 0.14;
+      pan.pan.value = (i % 2 === 0 ? -0.34 : 0.34);
 
       const env = ctx.createGain();
-      const vel = ((i === 0 || i === 4) ? 0.165 : 0.12 + rng() * 0.03) * gainScale;
+      const vel = ((i === 0 || i === 4) ? 0.13 : 0.095 + rng() * 0.02) * gainScale;
       env.gain.setValueAtTime(0.0001, t);
       env.gain.linearRampToValueAtTime(vel, t + 0.007);
       env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
@@ -2772,200 +3338,114 @@ export class AetherStationEngine {
       env.connect(this.musicBus); env.connect(this.reverbSend);
       osc.start(t); osc.stop(t + dur + 0.05);
     }
+
+    this._playJrpgLeadVoice(time, root, phraseNotes, barDur, gainScale, is8Bit, 'flute', sectionIdx, 1.0);
+    this._playJrpgCounterVoice(time, root, phraseNotes, chord, scale, barDur, gainScale, is8Bit, 'bell', sectionIdx);
   }
 
-  // 3. CLASSIC 8-BIT DMG/NES 4-CHANNEL ADVENTURE CHIPTUNE
-  _playChiptuneBar(time, root, intervals, barDur, drift, isMin, gainScale, is8Bit, sectionB, isTurnaround, rng) {
+  // 3. CLASSIC 8-BIT/GBA ADVENTURE CHIPTUNE (BOUNCY BASS + ARPS + SINGING PULSE DUET)
+  _playChiptuneBar(c) {
+    const { time, root, chord, nextChord, scale, barDur, drift, gainScale, is8Bit, sectionIdx, sectionB, phraseNotes } = c;
     const ctx = this.ctx;
     const chipBus = ctx.createBiquadFilter();
     chipBus.type = 'lowpass';
-    chipBus.frequency.value = is8Bit ? 4200 : 3700;
+    chipBus.frequency.value = is8Bit ? 3900 : 3400;
     chipBus.connect(this.musicBus);
     chipBus.connect(this.delaySend);
 
-    // 1. Driving 8-step bouncy DMG Wave-RAM Triangle Bassline
-    const bassNotes = drift === 'STILL'
-      ? [0, 7, 0, 5]
-      : (isTurnaround ? [0, 0, 7, 5, 7, 10, 12, 7] : [0, 0, 7, 5, 0, 12, 7, 5]);
-    const bassStep = barDur / bassNotes.length;
-    bassNotes.forEach((off, idx) => {
-      const t = time + idx * bassStep;
-      const osc = ctx.createOscillator();
-      osc.setPeriodicWave(this.waveTri4);
-      osc.frequency.value = midiToFreq(root - 12 + intervals[0] + off);
-      const env = ctx.createGain();
-      const pk = (idx % 2 === 0 ? 0.24 : 0.19) * gainScale;
-      env.gain.setValueAtTime(0.0001, t);
-      env.gain.linearRampToValueAtTime(pk, t + 0.009);
-      env.gain.setValueAtTime(pk * 0.85, t + bassStep * 0.7);
-      env.gain.exponentialRampToValueAtTime(0.0001, t + bassStep * 0.96);
-      osc.connect(env); env.connect(chipBus);
-      osc.start(t); osc.stop(t + bassStep);
-    });
+    this._playJrpgBass(time, root, chord, nextChord, scale, barDur, gainScale, true, drift === 'STILL' ? 'steady' : 'bounce');
 
-    // 2. Sparkling continuous 25% Duty Pulse Chiptune Arpeggio
+    if (sectionIdx >= 1) {
+      this._playJrpgWarmStrings(time, root, chord, barDur, gainScale, is8Bit, sectionB ? 0.92 : 0.65, 1.15);
+    }
+
     const arpSteps = drift === 'STILL' ? 8 : 16;
     const stepDur = barDur / arpSteps;
+    const arpTones = chord.tones.slice(0, 4);
     for (let i = 0; i < arpSteps; i++) {
       const t = time + i * stepDur;
-      const idx = sectionB ? ((i * 3) % intervals.length) : (i % intervals.length);
-      const semi = intervals[idx];
+      const idx = sectionB ? ((i * 3) % arpTones.length) : (i % arpTones.length);
+      const semi = arpTones[idx];
       const osc = ctx.createOscillator();
       osc.setPeriodicWave(this.pulse25);
       osc.frequency.value = midiToFreq(root + semi + (i % 8 >= 4 ? 12 : 0));
       const pan = ctx.createStereoPanner();
-      pan.pan.value = i % 2 === 0 ? -0.34 : 0.34;
+      pan.pan.value = i % 2 === 0 ? -0.36 : 0.36;
       const env = ctx.createGain();
-      const peak = (drift === 'STILL' ? 0.085 : (i % 4 === 0 ? 0.105 : 0.084)) * gainScale;
+      const peak = (drift === 'STILL' ? 0.068 : (i % 4 === 0 ? 0.078 : 0.058)) * gainScale;
       env.gain.setValueAtTime(0.0001, t);
-      env.gain.linearRampToValueAtTime(peak, t + (drift === 'STILL' ? 0.025 : 0.006));
-      env.gain.exponentialRampToValueAtTime(0.0001, t + stepDur * (drift === 'STILL' ? 1.15 : 0.88));
+      env.gain.linearRampToValueAtTime(peak, t + 0.007);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + stepDur * 0.88);
       osc.connect(pan); pan.connect(env); env.connect(chipBus);
-      if (drift === 'STILL') env.connect(this.reverbSend);
-      osc.start(t); osc.stop(t + stepDur * 1.2 + 0.04);
+      osc.start(t); osc.stop(t + stepDur + 0.03);
     }
 
-    // 3. Active, melodic 12.5% Duty Pulse Pentatonic Lead (6-8 notes/bar)
-    const scale = isMin ? PENTA_MIN : PENTA_MAJ;
-    const leadCount = drift === 'STILL' ? 4 : drift === 'SLOW' ? 6 : 8;
-    const leadStep = barDur / leadCount;
-    let degIdx = Math.floor(rng() * scale.length);
-    for (let i = 0; i < leadCount; i++) {
-      if (i > 0 && rng() < 0.14) continue;
-      const t = time + i * leadStep;
-      const delta = rng() < 0.48 ? 1 : (rng() < 0.82 ? -1 : 2);
-      degIdx = ((degIdx + delta) % scale.length + scale.length) % scale.length;
-      const deg = scale[degIdx];
-      const oct = (sectionB && i >= leadCount / 2) ? 24 : (rng() < 0.35 ? 24 : 12);
-      const osc = ctx.createOscillator();
-      osc.setPeriodicWave(this.pulse125);
-      osc.frequency.value = midiToFreq(root + oct + deg);
-      const env = ctx.createGain();
-      const contour = 0.8 + 0.3 * Math.sin(((i + 0.5) / leadCount) * Math.PI);
-      env.gain.setValueAtTime(0.0001, t);
-      env.gain.linearRampToValueAtTime(0.092 * contour * gainScale, t + 0.008);
-      env.gain.exponentialRampToValueAtTime(0.0001, t + leadStep * 0.86);
-      osc.connect(env); env.connect(chipBus); env.connect(this.reverbSend);
-      osc.start(t); osc.stop(t + leadStep * 0.92);
-    }
+    this._playJrpgLeadVoice(time, root, phraseNotes, barDur, gainScale, true, 'pulse', sectionIdx, 1.05);
+    this._playJrpgCounterVoice(time, root, phraseNotes, chord, scale, barDur, gainScale, true, 'bell', sectionIdx);
   }
 
-  // 4. HANDHELD LO-FI RHODES & GAME BOY SUB-BASS
-  _playHandheldLofiBar(time, root, intervals, barDur, isMin, gainScale, is8Bit, sectionB, isTurnaround, rng) {
+  // 4. HANDHELD LO-FI RHODES + VELVET GBA STRINGS + SOULFUL MELODY
+  _playHandheldLofiBar(c) {
+    const { time, root, chord, nextChord, scale, barDur, gainScale, is8Bit, sectionIdx, sectionB, phraseNotes } = c;
     const ctx = this.ctx;
+
+    this._playJrpgBass(time, root, chord, nextChord, scale, barDur, gainScale, is8Bit, 'steady');
+    this._playJrpgWarmStrings(time, root, chord, barDur, gainScale, is8Bit, sectionB ? 0.88 : 0.6, 0.85);
 
     const strikeChord = (startTime, notes, dur, velMult) => {
       notes.forEach((semi, idx) => {
         const t = startTime + idx * 0.022;
         const freq = midiToFreq(root + semi);
         const osc = ctx.createOscillator();
-        osc.setPeriodicWave(is8Bit ? this.waveRhodes4 : this.waveRhodes4);
+        osc.setPeriodicWave(is8Bit ? this.pulse25 : this.waveRhodes4);
         osc.frequency.value = freq;
-        osc.detune.value = (rng() - 0.5) * 8;
-
-        const tine = ctx.createOscillator();
-        tine.setPeriodicWave(is8Bit ? this.pulse25 : this.waveTri4);
-        tine.frequency.value = freq * 2;
-        const tG = ctx.createGain();
-        tG.gain.setValueAtTime(0.068 * velMult * gainScale, t);
-        tG.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
-
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(Math.min(2400, freq * 4.2), t);
+        lp.frequency.exponentialRampToValueAtTime(Math.max(460, freq * 1.4), t + dur * 0.85);
+        const pan = ctx.createStereoPanner();
+        pan.pan.value = (idx - 2) * 0.16;
         const env = ctx.createGain();
-        const peak = (idx === 0 ? 0.18 : 0.11) * velMult * gainScale;
+        const pk = (idx === 0 ? 0.105 : 0.078) * velMult * gainScale;
         env.gain.setValueAtTime(0.0001, t);
-        env.gain.linearRampToValueAtTime(peak, t + 0.016);
-        env.gain.exponentialRampToValueAtTime(peak * 0.48, t + dur * 0.55);
+        env.gain.linearRampToValueAtTime(pk, t + 0.015);
+        env.gain.exponentialRampToValueAtTime(pk * 0.48, t + dur * 0.52);
         env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-
-        osc.connect(env); tine.connect(tG); tG.connect(env); env.connect(this.wobbleSend);
-        osc.start(t); tine.start(t);
-        osc.stop(t + dur + 0.08); tine.stop(t + 0.48);
+        osc.connect(lp); lp.connect(pan); pan.connect(env);
+        env.connect(this.wobbleSend); env.connect(this.reverbSend);
+        osc.start(t); osc.stop(t + dur + 0.05);
       });
     };
 
-    // Beat 1 full Rhodes chord + syncopated mid-bar comping hit
-    strikeChord(time, intervals, barDur * 0.72, 1.0);
-    const compOffset = (sectionB || rng() < 0.55) ? barDur * 0.625 : barDur * 0.5;
-    strikeChord(time + compOffset, intervals.slice(1), barDur * 0.56, 0.78);
+    strikeChord(time, chord.tones, barDur * 0.68, 1.0);
+    strikeChord(time + barDur * 0.625, chord.tones.slice(1), barDur * 0.42, 0.72);
 
-    // Warm rhythmic handheld bassline
-    const bassSeq = [
-      { pos: 0.0, off: intervals[0], dur: barDur * 0.55, vel: 0.24 },
-      { pos: 0.625, off: intervals[0] + (isTurnaround ? 5 : 7), dur: barDur * 0.26, vel: 0.17 },
-      { pos: 0.875, off: intervals[0] + (isTurnaround ? 2 : 0), dur: barDur * 0.18, vel: 0.15 }
-    ];
-    bassSeq.forEach((b) => {
-      const bt = time + b.pos * barDur;
-      const bOsc = ctx.createOscillator();
-      if (is8Bit) bOsc.setPeriodicWave(this.waveTri4);
-      else bOsc.type = 'sine';
-      bOsc.frequency.value = midiToFreq(root - 12 + b.off);
-      const bEnv = ctx.createGain();
-      bEnv.gain.setValueAtTime(0.0001, bt);
-      bEnv.gain.linearRampToValueAtTime(b.vel * gainScale, bt + 0.015);
-      bEnv.gain.exponentialRampToValueAtTime(0.0001, bt + b.dur);
-      bOsc.connect(bEnv); bEnv.connect(this.musicBus);
-      bOsc.start(bt); bOsc.stop(bt + b.dur + 0.04);
-    });
-
-    // Silky pentatonic Rhodes top-melody sparkles
-    const scale = isMin ? PENTA_MIN : PENTA_MAJ;
-    const melSlots = sectionB ? [0.25, 0.375, 0.625, 0.875] : [0.25, 0.5, 0.75];
-    let degIdx = Math.floor(rng() * scale.length);
-    melSlots.forEach((slot, mIdx) => {
-      if (mIdx > 0 && rng() < 0.18) return;
-      const mt = time + slot * barDur + rng() * 0.015;
-      degIdx = ((degIdx + (rng() < 0.5 ? 1 : -1)) % scale.length + scale.length) % scale.length;
-      const freq = midiToFreq(root + 24 + scale[degIdx]);
-      const mOsc = ctx.createOscillator();
-      mOsc.setPeriodicWave(is8Bit ? this.pulse125 : this.waveRhodes4);
-      mOsc.frequency.value = freq;
-      const mEnv = ctx.createGain();
-      const mVel = (0.095 + rng() * 0.035) * gainScale;
-      const mDur = barDur * 0.38;
-      mEnv.gain.setValueAtTime(0.0001, mt);
-      mEnv.gain.linearRampToValueAtTime(mVel, mt + 0.012);
-      mEnv.gain.exponentialRampToValueAtTime(0.0001, mt + mDur);
-      mOsc.connect(mEnv); mEnv.connect(this.wobbleSend); mEnv.connect(this.delaySend);
-      mOsc.start(mt); mOsc.stop(mt + mDur + 0.05);
-    });
+    this._playJrpgLeadVoice(time, root, phraseNotes, barDur, gainScale, is8Bit, 'rhodes', sectionIdx, 0.96);
+    this._playJrpgCounterVoice(time, root, phraseNotes, chord, scale, barDur, gainScale, is8Bit, 'bell', sectionIdx);
   }
 
-  // 5. SIMULATED HANDHELD FELT / GBA PIANO
-  _playHandheldPianoBar(time, root, barIdx, chordSlot, barDur, drift, isMin, gainScale, is8Bit, sectionB, rng) {
-    const scale = isMin ? PENTA_MIN : PENTA_MAJ;
-    const progRoots = isMin ? [0, 8, 5, 7] : [0, 5, 9, 7];
-    const barRoot = progRoots[chordSlot];
-    const lhPattern = isMin ? [0, 7, 12, 15] : [0, 7, 12, 16];
-    const notesInBar = drift === 'MED' ? 8 : drift === 'STILL' ? 4 : 6;
-    const step = barDur / notesInBar;
+  // 5. HANDHELD FELT PIANO + WARM GBA STRINGS & SINGING MELODY (ZERO WRONG 3RDS!)
+  _playHandheldPianoBar(c) {
+    const { time, root, chord, nextChord, scale, barDur, drift, gainScale, is8Bit, sectionIdx, sectionB, phraseNotes, rng } = c;
 
-    // Continuous rolling left-hand accompaniment
-    const lhSteps = drift === 'STILL' ? 2 : 4;
+    this._playJrpgBass(time, root, chord, nextChord, scale, barDur, gainScale, is8Bit, 'pedal');
+    this._playJrpgWarmStrings(time, root, chord, barDur, gainScale, is8Bit, sectionB ? 1.0 : 0.72);
+
+    const lhSteps = drift === 'STILL' ? 4 : 8;
     const lhDur = barDur / lhSteps;
+    const lhOrder = [0, 2, 3, 2, 1, 3, 4, 2];
     for (let j = 0; j < lhSteps; j++) {
-      const lt = time + j * lhDur + rng() * 0.015;
-      const semi = barRoot + lhPattern[j % lhPattern.length];
-      const vel = (j === 0 ? 0.19 : 0.125 + rng() * 0.03) * gainScale;
-      this._playFeltPianoNote(lt, root + semi, vel, 2.7, is8Bit);
+      const lt = time + j * lhDur + rng() * 0.008;
+      const semi = chord.tones[lhOrder[j] % chord.tones.length];
+      const vel = (j === 0 ? 0.135 : (j === 4 ? 0.115 : 0.088)) * gainScale;
+      this._playFeltPianoNote(lt, root + semi, vel, Math.min(2.1, barDur * 0.85), is8Bit);
     }
 
-    // Expressive contoured right-hand melody
-    let scaleIdx = Math.floor(rng() * scale.length);
-    for (let i = 0; i < notesInBar; i++) {
-      if (i > 0 && rng() < 0.08) continue;
-      const t = time + i * step + rng() * 0.02;
-      const move = rng() < 0.45 ? 1 : (rng() < 0.8 ? -1 : 2);
-      scaleIdx = ((scaleIdx + move) % scale.length + scale.length) % scale.length;
-      const oct = (sectionB && i >= notesInBar / 2 && rng() < 0.45) || rng() < 0.22 ? 24 : 12;
-      const deg = scale[scaleIdx];
-      const contour = 0.78 + 0.34 * Math.sin(((i + 0.5) / notesInBar) * Math.PI);
-      const vel = (0.19 + rng() * 0.08) * contour * gainScale;
-      this._playFeltPianoNote(t, root + oct + deg, vel, 2.3, is8Bit);
-    }
+    this._playJrpgLeadVoice(time, root, phraseNotes, barDur, gainScale, is8Bit, 'piano', sectionIdx, 1.02);
+    this._playJrpgCounterVoice(time, root, phraseNotes, chord, scale, barDur, gainScale, is8Bit, 'bell', sectionIdx);
   }
 
-  _playFeltPianoNote(time, midi, vel, dur = 2.8, is8Bit = false) {
+  _playFeltPianoNote(time, midi, vel, dur = 2.2, is8Bit = false) {
     const ctx = this.ctx;
     const freq = midiToFreq(midi);
 
@@ -2977,478 +3457,336 @@ export class AetherStationEngine {
     o2.setPeriodicWave(is8Bit ? this.pulse125 : this.waveTri4);
     o2.frequency.value = freq * 2;
     const h2 = ctx.createGain();
-    h2.gain.setValueAtTime(is8Bit ? 0.24 : 0.18, time);
-    h2.gain.exponentialRampToValueAtTime(0.001, time + 0.75);
+    h2.gain.setValueAtTime(is8Bit ? 0.20 : 0.16, time);
+    h2.gain.exponentialRampToValueAtTime(0.001, time + 0.65);
 
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(Math.min(3400, freq * 4.5), time);
-    lp.frequency.exponentialRampToValueAtTime(Math.max(420, freq * 1.4), time + 1.4);
+    lp.frequency.setValueAtTime(Math.min(3200, freq * 4.4), time);
+    lp.frequency.exponentialRampToValueAtTime(Math.max(420, freq * 1.4), time + 1.2);
 
     const pan = ctx.createStereoPanner();
-    pan.pan.value = clamp(((midi - 60) / 24) * 0.55, -0.6, 0.6);
+    pan.pan.value = clamp(((midi - 60) / 24) * 0.5, -0.55, 0.55);
 
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, time);
-    env.gain.linearRampToValueAtTime(vel, time + 0.012);
-    env.gain.exponentialRampToValueAtTime(vel * 0.36, time + 0.72);
+    env.gain.linearRampToValueAtTime(vel, time + 0.011);
+    env.gain.exponentialRampToValueAtTime(vel * 0.36, time + 0.62);
     env.gain.exponentialRampToValueAtTime(0.0001, time + dur);
 
     o1.connect(lp); o2.connect(h2); h2.connect(lp);
     lp.connect(pan); pan.connect(env);
     env.connect(this.musicBus); env.connect(this.delaySend); env.connect(this.reverbSend);
     o1.start(time); o2.start(time);
-    o1.stop(time + dur + 0.1); o2.stop(time + dur + 0.1);
+    o1.stop(time + dur + 0.08); o2.stop(time + dur + 0.08);
   }
 
-  // 6. HANDHELD MUSIC BOX / CELESTA (Save Rooms & Cartridge Lullabies)
-  _playHandheldMusicBoxBar(time, root, chord, barDur, isMin, gainScale, is8Bit, sectionB, rng) {
+  // 6. HANDHELD MUSIC BOX / CELESTA + LULLABY STRINGS & SINGING CELESTA THEME
+  _playHandheldMusicBoxBar(c) {
+    const { time, root, chord, nextChord, scale, barDur, gainScale, is8Bit, sectionIdx, sectionB, phraseNotes } = c;
     const ctx = this.ctx;
-    // Soft warm sub-triangle lullaby bass on beats 1 & 3
-    [0, 0.5].forEach((pos, idx) => {
-      const bt = time + pos * barDur;
-      const osc = ctx.createOscillator();
-      osc.setPeriodicWave(this.waveTri4);
-      osc.frequency.value = midiToFreq(root - 12 + chord[idx === 0 ? 0 : 2]);
-      const env = ctx.createGain();
-      env.gain.setValueAtTime(0.0001, bt);
-      env.gain.linearRampToValueAtTime(0.15 * gainScale, bt + 0.025);
-      env.gain.exponentialRampToValueAtTime(0.0001, bt + barDur * 0.55);
-      osc.connect(env); env.connect(this.musicBus); env.connect(this.reverbSend);
-      osc.start(bt); osc.stop(bt + barDur * 0.6);
-    });
 
-    // Twinkling 8-step stereo music-box tines
+    this._playJrpgBass(time, root, chord, nextChord, scale, barDur, gainScale, is8Bit, 'waltz');
+    this._playJrpgWarmStrings(time, root, chord, barDur, gainScale, is8Bit, sectionB ? 0.95 : 0.72, 0.9);
+
     const steps = 8;
     const stepDur = barDur / steps;
-    const scale = isMin ? PENTA_MIN : PENTA_MAJ;
+    const order = [0, 2, 3, 2, 1, 3, 4, 2];
     for (let i = 0; i < steps; i++) {
-      if (i > 0 && rng() < 0.08) continue;
       const t = time + i * stepDur;
-      const useMel = (i % 2 === 1 && rng() < 0.65);
-      const semi = useMel ? scale[Math.floor(rng() * scale.length)] : chord[i % chord.length];
-      const freq = midiToFreq(root + 24 + semi + (sectionB && i >= 6 ? 12 : 0));
+      const semi = chord.tones[order[i] % chord.tones.length];
+      const freq = midiToFreq(root + 12 + semi);
 
       const tine = ctx.createOscillator();
       tine.setPeriodicWave(is8Bit ? this.pulse125 : this.waveRhodes4);
       tine.frequency.value = freq;
       const lp = ctx.createBiquadFilter();
-      lp.type = 'lowpass'; lp.frequency.value = 3800;
+      lp.type = 'lowpass'; lp.frequency.value = 3400;
       const pan = ctx.createStereoPanner();
-      pan.pan.value = (i % 2 === 0 ? -0.45 : 0.45);
+      pan.pan.value = (i % 2 === 0 ? -0.42 : 0.42);
       const env = ctx.createGain();
-      const pk = (i % 2 === 0 ? 0.125 : 0.095) * gainScale;
+      const pk = (i % 2 === 0 ? 0.095 : 0.072) * gainScale;
       env.gain.setValueAtTime(0.0001, t);
       env.gain.linearRampToValueAtTime(pk, t + 0.006);
-      env.gain.exponentialRampToValueAtTime(0.0001, t + 1.55);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 1.35);
 
       tine.connect(lp); lp.connect(pan); pan.connect(env);
       env.connect(this.musicBus); env.connect(this.delaySend); env.connect(this.reverbSend);
-      tine.start(t); tine.stop(t + 1.65);
+      tine.start(t); tine.stop(t + 1.45);
     }
+
+    this._playJrpgLeadVoice(time, root + 12, phraseNotes, barDur, gainScale, is8Bit, 'piano', sectionIdx, 0.72);
+    this._playJrpgCounterVoice(time, root, phraseNotes, chord, scale, barDur, gainScale, is8Bit, 'bell', sectionIdx);
   }
 
-  // 7. HANDHELD OCARINA / WOODEN FLUTE + HARP ACCOMPANIMENT
-  _playHandheldFluteBar(time, root, chord, barDur, isMin, gainScale, is8Bit, sectionB, rng) {
+  // 7. HANDHELD OCARINA / WOODEN FLUTE + CELTIC HARP + WARM STRINGS
+  _playHandheldFluteBar(c) {
+    const { time, root, chord, nextChord, scale, barDur, gainScale, is8Bit, sectionIdx, sectionB, phraseNotes } = c;
     const ctx = this.ctx;
-    // Soft plucked harp pulse underneath (4 beats/bar, zero dead space)
-    for (let i = 0; i < 4; i++) {
-      const ht = time + (i / 4) * barDur;
+
+    this._playJrpgBass(time, root, chord, nextChord, scale, barDur, gainScale, is8Bit, 'waltz');
+    this._playJrpgWarmStrings(time, root, chord, barDur, gainScale, is8Bit, sectionB ? 1.05 : 0.78);
+
+    const stepDur = barDur / 8;
+    const harpPat = [0, 1, 2, 3, 2, 4, 3, 2];
+    for (let i = 0; i < 8; i++) {
+      const ht = time + i * stepDur;
       const hOsc = ctx.createOscillator();
       hOsc.setPeriodicWave(this.wavePluck4);
-      hOsc.frequency.value = midiToFreq(root + chord[i % chord.length]);
+      hOsc.frequency.value = midiToFreq(root + chord.tones[harpPat[i] % chord.tones.length]);
       const hLp = ctx.createBiquadFilter();
-      hLp.type = 'lowpass'; hLp.frequency.value = 1450;
+      hLp.type = 'lowpass'; hLp.frequency.value = 1650;
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = (i % 2 === 0 ? -0.32 : 0.32);
       const hEnv = ctx.createGain();
       hEnv.gain.setValueAtTime(0.0001, ht);
-      hEnv.gain.linearRampToValueAtTime(0.115 * gainScale, ht + 0.01);
-      hEnv.gain.exponentialRampToValueAtTime(0.0001, ht + barDur * 0.55);
-      hOsc.connect(hLp); hLp.connect(hEnv);
+      hEnv.gain.linearRampToValueAtTime((i % 4 === 0 ? 0.11 : 0.082) * gainScale, ht + 0.009);
+      hEnv.gain.exponentialRampToValueAtTime(0.0001, ht + barDur * 0.45);
+      hOsc.connect(hLp); hLp.connect(pan); pan.connect(hEnv);
       hEnv.connect(this.musicBus); hEnv.connect(this.reverbSend);
-      hOsc.start(ht); hOsc.stop(ht + barDur * 0.6);
+      hOsc.start(ht); hOsc.stop(ht + barDur * 0.5);
     }
 
-    // Expressive hollow handheld flute / ocarina phrase with gentle vibrato
-    const scale = isMin ? PENTA_MIN : PENTA_MAJ;
-    const notes = sectionB ? 5 : 4;
-    const nDur = barDur / notes;
-    let sIdx = Math.floor(rng() * scale.length);
-    for (let i = 0; i < notes; i++) {
-      if (i > 0 && rng() < 0.12) continue;
-      const ft = time + i * nDur;
-      sIdx = ((sIdx + (rng() < 0.55 ? 1 : -1)) % scale.length + scale.length) % scale.length;
-      const freq = midiToFreq(root + 24 + scale[sIdx]);
-      const osc = ctx.createOscillator();
-      osc.setPeriodicWave(is8Bit ? this.pulse50 : this.waveTri4);
-      osc.frequency.value = freq;
-
-      // Subtle 5.2 Hz vibrato LFO
-      const vib = ctx.createOscillator();
-      vib.frequency.value = 5.2;
-      const vG = ctx.createGain();
-      vG.gain.value = freq * 0.008;
-      vib.connect(vG); vG.connect(osc.frequency);
-
-      const lp = ctx.createBiquadFilter();
-      lp.type = 'lowpass'; lp.frequency.value = is8Bit ? 2200 : 1850;
-      const pan = ctx.createStereoPanner();
-      pan.pan.value = Math.sin(i * 1.1) * 0.35;
-      const env = ctx.createGain();
-      const pk = (0.14 + rng() * 0.03) * gainScale;
-      env.gain.setValueAtTime(0.0001, ft);
-      env.gain.linearRampToValueAtTime(pk, ft + 0.065);
-      env.gain.setValueAtTime(pk * 0.85, ft + nDur * 0.72);
-      env.gain.exponentialRampToValueAtTime(0.0001, ft + nDur * 1.12);
-
-      osc.connect(lp); lp.connect(pan); pan.connect(env);
-      env.connect(this.musicBus); env.connect(this.delaySend); env.connect(this.reverbSend);
-      osc.start(ft); vib.start(ft);
-      osc.stop(ft + nDur * 1.2); vib.stop(ft + nDur * 1.2);
-    }
+    this._playJrpgLeadVoice(time, root, phraseNotes, barDur, gainScale, is8Bit, 'flute', sectionIdx, 1.08);
+    this._playJrpgCounterVoice(time, root, phraseNotes, chord, scale, barDur, gainScale, is8Bit, 'pizz', sectionIdx);
   }
 
-  // 8. HANDHELD KALIMBA / MARIMBA (Bouncy Cozy Polyrhythmic Thumb-Piano)
-  _playHandheldKalimbaBar(time, root, chord, barDur, isMin, gainScale, is8Bit, sectionB, rng) {
+  // 8. HANDHELD KALIMBA / MARIMBA + TROPICAL GBA STRINGS & FLUTE LEAD
+  _playHandheldKalimbaBar(c) {
+    const { time, root, chord, nextChord, scale, barDur, gainScale, is8Bit, sectionIdx, sectionB, phraseNotes } = c;
     const ctx = this.ctx;
-    // Warm resonant marimba bass on 1, 2.5, 4
-    [0, 0.375, 0.75].forEach((pos, idx) => {
-      const bt = time + pos * barDur;
-      const osc = ctx.createOscillator();
-      osc.setPeriodicWave(this.waveTri4);
-      osc.frequency.value = midiToFreq(root - 12 + chord[idx % 2]);
-      const env = ctx.createGain();
-      env.gain.setValueAtTime(0.0001, bt);
-      env.gain.linearRampToValueAtTime(0.21 * gainScale, bt + 0.008);
-      env.gain.exponentialRampToValueAtTime(0.0001, bt + 0.45);
-      osc.connect(env); env.connect(this.musicBus); env.connect(this.reverbSend);
-      osc.start(bt); osc.stop(bt + 0.5);
-    });
 
-    // 8-step bouncy wooden thumb-piano notes
-    const steps = 8;
-    const stepDur = barDur / steps;
+    this._playJrpgBass(time, root, chord, nextChord, scale, barDur, gainScale, is8Bit, 'waltz');
+    this._playJrpgWarmStrings(time, root, chord, barDur, gainScale, is8Bit, sectionB ? 0.92 : 0.65);
+
+    const stepDur = barDur / 8;
     const pat = sectionB ? [0, 3, 2, 4, 1, 4, 3, 2] : [0, 2, 1, 3, 4, 2, 3, 1];
-    for (let i = 0; i < steps; i++) {
-      if (i > 0 && rng() < 0.08) continue;
+    for (let i = 0; i < 8; i++) {
       const kt = time + i * stepDur;
-      const semi = chord[pat[i] % chord.length];
-      const freq = midiToFreq(root + 12 + semi + (i % 4 === 3 ? 12 : 0));
+      const semi = chord.tones[pat[i] % chord.tones.length];
+      const freq = midiToFreq(root + semi + (i % 4 === 3 ? 12 : 0));
 
       const osc = ctx.createOscillator();
       osc.setPeriodicWave(is8Bit ? this.waveTri4 : this.waveRhodes4);
       osc.frequency.value = freq;
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'lowpass'; bp.frequency.value = Math.min(2900, freq * 3.6);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = Math.min(2600, freq * 3.4);
       const pan = ctx.createStereoPanner();
-      pan.pan.value = (i % 2 === 0 ? -0.4 : 0.4);
+      pan.pan.value = (i % 2 === 0 ? -0.38 : 0.38);
       const env = ctx.createGain();
-      const pk = (i % 3 === 0 ? 0.175 : 0.125) * gainScale;
+      const pk = (i % 3 === 0 ? 0.135 : 0.098) * gainScale;
       env.gain.setValueAtTime(0.0001, kt);
       env.gain.linearRampToValueAtTime(pk, kt + 0.006);
-      env.gain.exponentialRampToValueAtTime(0.0001, kt + 0.65);
+      env.gain.exponentialRampToValueAtTime(0.0001, kt + 0.58);
 
-      osc.connect(bp); bp.connect(pan); pan.connect(env);
+      osc.connect(lp); lp.connect(pan); pan.connect(env);
       env.connect(this.musicBus); env.connect(this.delaySend); env.connect(this.reverbSend);
-      osc.start(kt); osc.stop(kt + 0.72);
+      osc.start(kt); osc.stop(kt + 0.65);
     }
+
+    this._playJrpgLeadVoice(time, root, phraseNotes, barDur, gainScale, is8Bit, is8Bit ? 'pulse' : 'flute', sectionIdx, 0.92);
+    this._playJrpgCounterVoice(time, root, phraseNotes, chord, scale, barDur, gainScale, is8Bit, 'bell', sectionIdx);
   }
 
-  // 9. HANDHELD MIDNIGHT JAZZ (Walking Upright Bass + Tremolo Vibraphone)
-  _playHandheldJazzBar(time, root, chord, barDur, isMin, gainScale, is8Bit, sectionB, rng) {
+  // 9. HANDHELD MIDNIGHT JAZZ (DIATONIC WALKING BASS + VIBRAPHONE CHORDS + COOL LEAD)
+  _playHandheldJazzBar(c) {
+    const { time, root, chord, nextChord, scale, barDur, gainScale, is8Bit, sectionIdx, sectionB, phraseNotes } = c;
     const ctx = this.ctx;
-    // 1. Walking quarter-note upright bass (4 distinct bass steps per bar!)
-    const walk = [chord[0], chord[1], chord[2], chord[2] + (rng() < 0.5 ? 2 : -1)];
-    const qDur = barDur / 4;
-    walk.forEach((semi, idx) => {
-      const bt = time + idx * qDur;
-      const osc = ctx.createOscillator();
-      osc.setPeriodicWave(this.waveTri4);
-      osc.frequency.value = midiToFreq(root - 12 + semi);
-      const lp = ctx.createBiquadFilter();
-      lp.type = 'lowpass'; lp.frequency.value = 460;
-      const env = ctx.createGain();
-      env.gain.setValueAtTime(0.0001, bt);
-      env.gain.linearRampToValueAtTime(0.24 * gainScale, bt + 0.015);
-      env.gain.exponentialRampToValueAtTime(0.0001, bt + qDur * 0.92);
-      osc.connect(lp); lp.connect(env); env.connect(this.musicBus);
-      osc.start(bt); osc.stop(bt + qDur);
-    });
 
-    // 2. Shimmering handheld Vibraphone comping chords on beats 1 & 2.5
+    this._playJrpgBass(time, root, chord, nextChord, scale, barDur, gainScale, is8Bit, 'walk');
+
+    if (sectionIdx >= 1) {
+      this._playJrpgWarmStrings(time, root, chord, barDur, gainScale, is8Bit, sectionB ? 0.72 : 0.48, 0.8);
+    }
+
     [0, 0.625].forEach((pos, cIdx) => {
       const ct = time + pos * barDur;
-      const dur = cIdx === 0 ? barDur * 0.64 : barDur * 0.5;
-      const notes = cIdx === 0 ? chord : chord.slice(1);
+      const dur = cIdx === 0 ? barDur * 0.62 : barDur * 0.44;
+      const notes = cIdx === 0 ? chord.tones : chord.tones.slice(1);
       notes.forEach((semi, nIdx) => {
         const t = ct + nIdx * 0.018;
         const osc = ctx.createOscillator();
         osc.setPeriodicWave(is8Bit ? this.pulse25 : this.waveRhodes4);
         osc.frequency.value = midiToFreq(root + semi);
         const lp = ctx.createBiquadFilter();
-        lp.type = 'lowpass'; lp.frequency.value = 2300;
+        lp.type = 'lowpass'; lp.frequency.value = 2150;
         const env = ctx.createGain();
-        const pk = (nIdx === 0 ? 0.14 : 0.095) * (cIdx === 0 ? 1.0 : 0.8) * gainScale;
+        const pk = (nIdx === 0 ? 0.105 : 0.078) * (cIdx === 0 ? 1.0 : 0.76) * gainScale;
         env.gain.setValueAtTime(0.0001, t);
         env.gain.linearRampToValueAtTime(pk, t + 0.012);
         env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
         osc.connect(lp); lp.connect(env);
         env.connect(this.wobbleSend); env.connect(this.reverbSend);
-        osc.start(t); osc.stop(t + dur + 0.06);
+        osc.start(t); osc.stop(t + dur + 0.05);
       });
     });
 
-    // 3. Cool swung vibraphone / Rhodes jazz lick (3-4 notes weaving across the bar)
-    const scale = isMin ? PENTA_MIN : PENTA_MAJ;
-    const lickSlots = sectionB ? [0.16, 0.38, 0.62, 0.84] : [0.25, 0.54, 0.82];
-    let degIdx = Math.floor(rng() * scale.length);
-    lickSlots.forEach((pos) => {
-      if (rng() < 0.16) return;
-      const lt = time + pos * barDur;
-      degIdx = ((degIdx + (rng() < 0.55 ? 1 : -1)) % scale.length + scale.length) % scale.length;
-      const osc = ctx.createOscillator();
-      osc.setPeriodicWave(this.waveRhodes4);
-      osc.frequency.value = midiToFreq(root + 24 + scale[degIdx]);
-      const env = ctx.createGain();
-      env.gain.setValueAtTime(0.0001, lt);
-      env.gain.linearRampToValueAtTime(0.105 * gainScale, lt + 0.01);
-      env.gain.exponentialRampToValueAtTime(0.0001, lt + barDur * 0.42);
-      osc.connect(env); env.connect(this.wobbleSend); env.connect(this.delaySend);
-      osc.start(lt); osc.stop(lt + barDur * 0.48);
-    });
+    this._playJrpgLeadVoice(time, root, phraseNotes, barDur, gainScale, is8Bit, 'rhodes', sectionIdx, 0.98);
+    this._playJrpgCounterVoice(time, root, phraseNotes, chord, scale, barDur, gainScale, is8Bit, 'bell', sectionIdx);
   }
 
-  // 10. HANDHELD WATCHTOWER HORN & NOBLE STRINGS
-  _playHandheldBrassBar(time, root, chord, barDur, isMin, gainScale, is8Bit, sectionB, rng) {
+  // 10. HANDHELD WATCHTOWER HORN & NOBLE GBA ORCHESTRAL STRINGS
+  _playHandheldBrassBar(c) {
+    const { time, root, chord, nextChord, scale, barDur, gainScale, is8Bit, sectionIdx, sectionB, phraseNotes } = c;
     const ctx = this.ctx;
-    const dur = barDur * 1.42;
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(420, time);
-    lp.frequency.linearRampToValueAtTime(sectionB ? 1650 : 1280, time + dur * 0.36);
-    lp.frequency.linearRampToValueAtTime(480, time + dur);
-    lp.connect(this.musicBus); lp.connect(this.reverbSend);
 
-    // Warm noble brass/cello chord pad
-    chord.forEach((semi, idx) => {
-      const osc = ctx.createOscillator();
-      osc.setPeriodicWave(idx === 0 ? this.waveTri4 : (is8Bit ? this.pulse25 : this.waveOrgan4));
-      osc.frequency.value = midiToFreq(root - 12 + semi);
-      osc.detune.value = (idx % 2 === 0 ? 3 : -3);
-      const env = ctx.createGain();
-      const pk = (idx === 0 ? 0.19 : 0.11) * gainScale;
-      env.gain.setValueAtTime(0.0001, time);
-      env.gain.linearRampToValueAtTime(pk, time + dur * 0.2);
-      env.gain.setValueAtTime(pk * 0.88, time + dur * 0.68);
-      env.gain.exponentialRampToValueAtTime(0.0001, time + dur);
-      osc.connect(env); env.connect(lp);
-      osc.start(time); osc.stop(time + dur + 0.08);
-    });
+    this._playJrpgBass(time, root, chord, nextChord, scale, barDur, gainScale, is8Bit, 'steady');
+    this._playJrpgWarmStrings(time, root, chord, barDur, gainScale, is8Bit, sectionB ? 1.25 : 0.98, 1.12);
 
-    // Noble pizzicato / plucked horn motif pulsing through the bar
-    const scale = isMin ? PENTA_MIN : PENTA_MAJ;
-    const hits = sectionB ? 4 : 3;
-    for (let i = 0; i < hits; i++) {
-      const mt = time + (i / hits) * barDur + 0.06;
-      const deg = scale[(i * 2 + Math.floor(rng() * 2)) % scale.length];
-      const mOsc = ctx.createOscillator();
-      mOsc.setPeriodicWave(this.pulse25);
-      mOsc.frequency.value = midiToFreq(root + 12 + deg);
-      const mLp = ctx.createBiquadFilter();
-      mLp.type = 'lowpass'; mLp.frequency.value = 1450;
-      const mEnv = ctx.createGain();
-      mEnv.gain.setValueAtTime(0.0001, mt);
-      mEnv.gain.linearRampToValueAtTime(0.09 * gainScale, mt + 0.06);
-      mEnv.gain.exponentialRampToValueAtTime(0.0001, mt + barDur / hits * 1.15);
-      mOsc.connect(mLp); mLp.connect(mEnv);
-      mEnv.connect(this.musicBus); mEnv.connect(this.reverbSend);
-      mOsc.start(mt); mOsc.stop(mt + barDur / hits * 1.25);
+    const stepDur = barDur / 4;
+    for (let i = 0; i < 4; i++) {
+      const pt = time + i * stepDur;
+      const pOsc = ctx.createOscillator();
+      pOsc.setPeriodicWave(this.wavePluck4);
+      pOsc.frequency.value = midiToFreq(root + chord.tones[i % chord.tones.length]);
+      const pLp = ctx.createBiquadFilter();
+      pLp.type = 'lowpass'; pLp.frequency.value = 1400;
+      const pEnv = ctx.createGain();
+      pEnv.gain.setValueAtTime(0.0001, pt);
+      pEnv.gain.linearRampToValueAtTime(0.095 * gainScale, pt + 0.012);
+      pEnv.gain.exponentialRampToValueAtTime(0.0001, pt + stepDur * 0.95);
+      pOsc.connect(pLp); pLp.connect(pEnv);
+      pEnv.connect(this.musicBus); pEnv.connect(this.reverbSend);
+      pOsc.start(pt); pOsc.stop(pt + stepDur + 0.05);
     }
+
+    this._playJrpgLeadVoice(time, root, phraseNotes, barDur, gainScale, is8Bit, 'horn', sectionIdx, 1.04);
+    this._playJrpgCounterVoice(time, root, phraseNotes, chord, scale, barDur, gainScale, is8Bit, 'pizz', sectionIdx);
   }
 
-  // 11. HANDHELD EASTERN KOTO / SHAMISEN
-  _playHandheldKotoBar(time, root, chord, barDur, isMin, gainScale, is8Bit, sectionB, rng) {
+  // 11. HANDHELD EASTERN KOTO + SHAKUHACHI BAMBOO FLUTE & ZEN STRINGS
+  _playHandheldKotoBar(c) {
+    const { time, root, chord, nextChord, scale, barDur, gainScale, is8Bit, sectionIdx, sectionB, phraseNotes } = c;
     const ctx = this.ctx;
-    const steps = 8;
-    const stepDur = barDur / steps;
+
+    this._playJrpgBass(time, root, chord, nextChord, scale, barDur, gainScale, is8Bit, 'pedal');
+    this._playJrpgWarmStrings(time, root, chord, barDur, gainScale, is8Bit, sectionB ? 0.85 : 0.62, 0.82);
+
+    const stepDur = barDur / 8;
     const order = sectionB ? [0, 3, 2, 4, 3, 1, 4, 2] : [0, 1, 3, 2, 4, 3, 2, 1];
-    for (let i = 0; i < steps; i++) {
-      if (i > 0 && rng() < 0.08) continue;
+    for (let i = 0; i < 8; i++) {
       const kt = time + i * stepDur;
-      const semi = chord[order[i] % chord.length];
-      const freq = midiToFreq(root + semi + (i === 4 || i === 7 ? 12 : 0));
+      const semi = chord.tones[order[i] % chord.tones.length];
+      const freq = midiToFreq(root + semi);
       const osc = ctx.createOscillator();
       osc.setPeriodicWave(is8Bit ? this.pulse125 : this.wavePluck4);
-      // Iconic subtle koto pitch-bend twang on downbeats!
       if (i === 0 || i === 4) {
-        osc.frequency.setValueAtTime(freq * 1.035, kt);
-        osc.frequency.exponentialRampToValueAtTime(freq, kt + 0.065);
+        osc.frequency.setValueAtTime(freq * 1.032, kt);
+        osc.frequency.exponentialRampToValueAtTime(freq, kt + 0.06);
       } else {
         osc.frequency.value = freq;
       }
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(Math.min(3600, freq * 5.2), kt);
+      lp.frequency.setValueAtTime(Math.min(3200, freq * 4.8), kt);
       lp.frequency.exponentialRampToValueAtTime(480, kt + 0.55);
       const pan = ctx.createStereoPanner();
-      pan.pan.value = (i % 2 === 0 ? -0.38 : 0.38);
+      pan.pan.value = (i % 2 === 0 ? -0.36 : 0.36);
       const env = ctx.createGain();
-      const pk = (i === 0 || i === 4 ? 0.17 : 0.115) * gainScale;
+      const pk = (i === 0 || i === 4 ? 0.135 : 0.092) * gainScale;
       env.gain.setValueAtTime(0.0001, kt);
       env.gain.linearRampToValueAtTime(pk, kt + 0.006);
-      env.gain.exponentialRampToValueAtTime(0.0001, kt + 1.5);
+      env.gain.exponentialRampToValueAtTime(0.0001, kt + 1.35);
       osc.connect(lp); lp.connect(pan); pan.connect(env);
       env.connect(this.musicBus); env.connect(this.delaySend); env.connect(this.reverbSend);
-      osc.start(kt); osc.stop(kt + 1.6);
+      osc.start(kt); osc.stop(kt + 1.45);
     }
+
+    this._playJrpgLeadVoice(time, root, phraseNotes, barDur, gainScale, is8Bit, 'bamboo', sectionIdx, 0.96);
+    this._playJrpgCounterVoice(time, root, phraseNotes, chord, scale, barDur, gainScale, is8Bit, 'bell', sectionIdx);
   }
 
-  // 12. HANDHELD CATHEDRAL ORGAN / SANCTUARY WORSHIP CHORDS
-  _playHandheldOrganBar(time, root, intervals, barDur, gainScale, is8Bit, sectionB, rng) {
+  // 12. HANDHELD CATHEDRAL ORGAN / SANCTUARY WORSHIP + SHIMMER HARP & CHOIR LEAD
+  _playHandheldOrganBar(c) {
+    const { time, root, chord, nextChord, scale, barDur, gainScale, is8Bit, sectionIdx, sectionB, phraseNotes } = c;
     const ctx = this.ctx;
-    const dur = barDur * 1.54;
-    const bus = ctx.createGain();
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(560, time);
-    lp.frequency.linearRampToValueAtTime(sectionB ? 2350 : 1900, time + dur * 0.42);
-    lp.frequency.linearRampToValueAtTime(640, time + dur);
 
-    bus.gain.setValueAtTime(0.0001, time);
-    bus.gain.linearRampToValueAtTime(0.24 * gainScale, time + dur * 0.22);
-    bus.gain.setValueAtTime(0.24 * gainScale, time + dur * 0.7);
-    bus.gain.exponentialRampToValueAtTime(0.0001, time + dur);
-    bus.connect(lp); lp.connect(this.musicBus); lp.connect(this.reverbSend);
+    this._playJrpgBass(time, root, chord, nextChord, scale, barDur, gainScale, is8Bit, 'pedal');
+    this._playJrpgWarmStrings(time, root, chord, barDur, gainScale, is8Bit, sectionB ? 1.3 : 1.05, 1.2);
 
-    intervals.forEach((semi, idx) => {
-      const osc = ctx.createOscillator();
-      osc.setPeriodicWave(idx === 0 ? this.waveTri4 : (is8Bit ? this.pulse50 : this.waveOrgan4));
-      osc.frequency.value = midiToFreq(root + semi);
-      osc.detune.value = (idx % 2 === 0 ? 1 : -1) * (3.5 + idx * 1.4);
-      const g = ctx.createGain();
-      g.gain.value = idx === 0 ? 0.28 : 0.145;
-      osc.connect(g); g.connect(bus);
-      osc.start(time); osc.stop(time + dur + 0.1);
-    });
-
-    // Continuous cathedral shimmer bell/harp arpeggio pulses inside each bar
-    const pulseCount = sectionB ? 6 : 4;
+    const pulseCount = sectionB ? 8 : 4;
     const pStep = barDur / pulseCount;
     for (let i = 0; i < pulseCount; i++) {
-      const pt = time + i * pStep + rng() * 0.025;
-      const semi = intervals[(i + 1) % intervals.length];
+      const pt = time + i * pStep;
+      const semi = chord.tones[i % chord.tones.length];
       const sh = ctx.createOscillator();
       sh.setPeriodicWave(is8Bit ? this.pulse125 : this.waveRhodes4);
       sh.frequency.value = midiToFreq(root + semi + 12);
       const pan = ctx.createStereoPanner();
-      pan.pan.value = i % 2 === 0 ? -0.42 : 0.42;
+      pan.pan.value = i % 2 === 0 ? -0.4 : 0.4;
       const sEnv = ctx.createGain();
-      const sVel = (0.058 + rng() * 0.025) * gainScale;
       sEnv.gain.setValueAtTime(0.0001, pt);
-      sEnv.gain.linearRampToValueAtTime(sVel, pt + 0.035);
-      sEnv.gain.exponentialRampToValueAtTime(0.0001, pt + pStep * 1.6);
+      sEnv.gain.linearRampToValueAtTime(0.056 * gainScale, pt + 0.025);
+      sEnv.gain.exponentialRampToValueAtTime(0.0001, pt + pStep * 1.35);
       sh.connect(pan); pan.connect(sEnv);
       sEnv.connect(this.delaySend); sEnv.connect(this.reverbSend);
-      sh.start(pt); sh.stop(pt + pStep * 1.7);
+      sh.start(pt); sh.stop(pt + pStep * 1.45);
     }
+
+    this._playJrpgLeadVoice(time, root, phraseNotes, barDur, gainScale, is8Bit, sectionB ? 'horn' : 'flute', sectionIdx, 0.94);
+    this._playJrpgCounterVoice(time, root, phraseNotes, chord, scale, barDur, gainScale, is8Bit, 'bell', sectionIdx);
   }
 
-  // 13. HANDHELD CARILLON BELLS & MEDITATIVE CHIME PAD
-  _playHandheldBellBar(time, root, intervals, barDur, gainScale, is8Bit, sectionB, rng) {
+  // 13. HANDHELD CARILLON BELLS + WARM SANCTUARY STRINGS & SINGING FLUTE
+  _playHandheldBellBar(c) {
+    const { time, root, chord, nextChord, scale, barDur, gainScale, is8Bit, sectionIdx, sectionB, phraseNotes } = c;
     const ctx = this.ctx;
-    const dur = barDur * 1.5;
-    // Soft warm foundation pad
-    intervals.slice(0, 3).forEach((semi, idx) => {
-      const osc = ctx.createOscillator();
-      osc.setPeriodicWave(this.waveTri4);
-      osc.frequency.value = midiToFreq(root - 12 + semi);
-      const lp = ctx.createBiquadFilter();
-      lp.type = 'lowpass'; lp.frequency.value = 950;
-      const env = ctx.createGain();
-      const pk = (idx === 0 ? 0.15 : 0.085) * gainScale;
-      env.gain.setValueAtTime(0.0001, time);
-      env.gain.linearRampToValueAtTime(pk, time + dur * 0.24);
-      env.gain.setValueAtTime(pk * 0.85, time + dur * 0.7);
-      env.gain.exponentialRampToValueAtTime(0.0001, time + dur);
-      osc.connect(lp); lp.connect(env);
-      env.connect(this.musicBus); env.connect(this.reverbSend);
-      osc.start(time); osc.stop(time + dur + 0.1);
-    });
 
-    // Cascading crystalline stereo bell chimes (6 notes/bar)
-    const count = sectionB ? 6 : 5;
+    this._playJrpgBass(time, root, chord, nextChord, scale, barDur, gainScale, is8Bit, 'pedal');
+    this._playJrpgWarmStrings(time, root, chord, barDur, gainScale, is8Bit, sectionB ? 1.05 : 0.85, 1.05);
+
+    const count = sectionB ? 6 : 4;
     const bStep = barDur / count;
     for (let i = 0; i < count; i++) {
-      const bt = time + i * bStep + rng() * 0.02;
-      const semi = intervals[i % intervals.length];
+      const bt = time + i * bStep;
+      const semi = chord.tones[i % chord.tones.length];
       const osc = ctx.createOscillator();
       osc.setPeriodicWave(is8Bit ? this.pulse125 : this.waveRhodes4);
-      osc.frequency.value = midiToFreq(root + 12 + semi + (i >= 3 ? 12 : 0));
+      osc.frequency.value = midiToFreq(root + 12 + semi);
       const pan = ctx.createStereoPanner();
-      pan.pan.value = -0.5 + (i / (count - 1)) * 1.0;
+      pan.pan.value = -0.45 + (i / Math.max(1, count - 1)) * 0.9;
       const env = ctx.createGain();
       env.gain.setValueAtTime(0.0001, bt);
-      env.gain.linearRampToValueAtTime(0.092 * gainScale, bt + 0.012);
-      env.gain.exponentialRampToValueAtTime(0.0001, bt + 2.2);
+      env.gain.linearRampToValueAtTime(0.082 * gainScale, bt + 0.012);
+      env.gain.exponentialRampToValueAtTime(0.0001, bt + 1.8);
       osc.connect(pan); pan.connect(env);
       env.connect(this.musicBus); env.connect(this.delaySend); env.connect(this.reverbSend);
-      osc.start(bt); osc.stop(bt + 2.3);
+      osc.start(bt); osc.stop(bt + 1.9);
     }
+
+    this._playJrpgLeadVoice(time, root, phraseNotes, barDur, gainScale, is8Bit, 'flute', sectionIdx, 0.92);
+    this._playJrpgCounterVoice(time, root, phraseNotes, chord, scale, barDur, gainScale, is8Bit, 'bell', sectionIdx);
   }
 
-  // 14. HANDHELD DREAMY 8-BIT/16-BIT POLYSYNTH PAD + CHIP ARP
-  _playHandheldSynthBar(time, root, intervals, barDur, gainScale, is8Bit, sectionB, rng) {
+  // 14. HANDHELD DREAMY 8-BIT/16-BIT POLYSYNTH PAD + CHIP ARP + SINGING LEAD
+  _playHandheldSynthBar(c) {
+    const { time, root, chord, nextChord, scale, barDur, gainScale, is8Bit, sectionIdx, sectionB, phraseNotes } = c;
     const ctx = this.ctx;
-    const dur = barDur * 1.56;
-    intervals.forEach((semi, idx) => {
-      const freq = midiToFreq(root + semi);
-      const a = ctx.createOscillator();
-      const b = ctx.createOscillator();
-      a.setPeriodicWave(is8Bit ? this.pulse50 : this.waveOrgan4);
-      b.setPeriodicWave(this.waveTri4);
-      a.frequency.value = freq; b.frequency.value = freq * 1.003;
 
-      const lp = ctx.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(380, time);
-      lp.frequency.linearRampToValueAtTime(sectionB ? 1680 : 1380, time + dur * 0.46);
-      lp.frequency.linearRampToValueAtTime(420, time + dur);
+    this._playJrpgBass(time, root, chord, nextChord, scale, barDur, gainScale, is8Bit, 'steady');
+    this._playJrpgWarmStrings(time, root, chord, barDur, gainScale, is8Bit, sectionB ? 1.22 : 1.0, 1.15);
 
-      const pan = ctx.createStereoPanner();
-      pan.pan.value = (idx % 2 === 0 ? -0.45 : 0.45) * (0.4 + idx * 0.15);
-
-      const env = ctx.createGain();
-      const pk = (idx === 0 ? 0.165 : 0.10) * gainScale;
-      env.gain.setValueAtTime(0.0001, time);
-      env.gain.linearRampToValueAtTime(pk, time + dur * 0.24);
-      env.gain.linearRampToValueAtTime(pk * 0.9, time + dur * 0.72);
-      env.gain.exponentialRampToValueAtTime(0.0001, time + dur);
-
-      a.connect(lp); b.connect(lp); lp.connect(pan); pan.connect(env);
-      env.connect(this.musicBus); env.connect(this.reverbSend);
-      a.start(time); b.start(time);
-      a.stop(time + dur + 0.15); b.stop(time + dur + 0.15);
-    });
-
-    // Sparkling stereo chip arp pulse layer so synth pads stay alive & dynamic
-    const shimmerCount = is8Bit ? 8 : (sectionB ? 6 : 4);
+    const shimmerCount = is8Bit ? 8 : (sectionB ? 8 : 4);
     const sStep = barDur / shimmerCount;
     for (let i = 0; i < shimmerCount; i++) {
-      const st = time + (i + 0.2) * sStep;
-      const semi = intervals[(i + 1) % intervals.length];
+      const st = time + i * sStep;
+      const semi = chord.tones[i % chord.tones.length];
       const sh = ctx.createOscillator();
       sh.setPeriodicWave(is8Bit ? this.pulse25 : this.waveRhodes4);
-      sh.frequency.value = midiToFreq(root + 24 + semi);
+      sh.frequency.value = midiToFreq(root + 12 + semi);
       const pan = ctx.createStereoPanner();
-      pan.pan.value = (i % 2 === 0 ? -0.52 : 0.52);
+      pan.pan.value = (i % 2 === 0 ? -0.46 : 0.46);
       const env = ctx.createGain();
-      const pk = (0.048 + rng() * 0.02) * gainScale;
       env.gain.setValueAtTime(0.0001, st);
-      env.gain.linearRampToValueAtTime(pk, st + 0.025);
-      env.gain.exponentialRampToValueAtTime(0.0001, st + sStep * 1.4);
+      env.gain.linearRampToValueAtTime(0.056 * gainScale, st + 0.015);
+      env.gain.exponentialRampToValueAtTime(0.0001, st + sStep * 1.25);
       sh.connect(pan); pan.connect(env);
       env.connect(this.delaySend); env.connect(this.reverbSend);
-      sh.start(st); sh.stop(st + sStep * 1.5);
+      sh.start(st); sh.stop(st + sStep * 1.35);
     }
+
+    this._playJrpgLeadVoice(time, root, phraseNotes, barDur, gainScale, is8Bit, is8Bit ? 'pulse' : 'flute', sectionIdx, 0.96);
+    this._playJrpgCounterVoice(time, root, phraseNotes, chord, scale, barDur, gainScale, is8Bit, 'bell', sectionIdx);
   }
 
   // ==========================================================================

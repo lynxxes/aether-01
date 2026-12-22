@@ -119,7 +119,7 @@ export const STATIONS = [
 
   stn(6, 'watch', 'CAMPFIRE FRONTIER',
     '8-BIT TRAIL CAMP · CRICKETS, PIXEL SPARKS, OWL & CHIP GUITAR',
-    { fire: 0.54, crickets: 0.36, sparks: 0.56, owl: 0.50 },
+    { fire: 0.54, crickets: 0.24, sparks: 0.56, owl: 0.50 },
     { style: 'gb-guitar', key: 'D', mode: 'maj', drift: 'MED', level: 0.64, drums: 'gb-shaker' }, 74, 8),
 
   stn(7, 'watch', 'WHISKEY & VINYL',
@@ -296,7 +296,7 @@ export const STATIONS = [
 
   stn(39, 'sanctuary', 'CEDAR PORCH',
     '16-BIT DUSK PORCH · CRICKETS, WIND CHIMES & COZY KALIMBA',
-    { crickets: 0.36, wind: 0.38, chimes: 0.62 },
+    { crickets: 0.24, wind: 0.38, chimes: 0.62 },
     { style: 'gb-kalimba', key: 'A', mode: 'maj', drift: 'SLOW', level: 0.66, drums: 'gb-shaker' }, 74, 16),
 
   stn(40, 'sanctuary', 'DAWN CHAPEL',
@@ -349,7 +349,7 @@ export const STATIONS = [
 
   stn(49, 'wild', 'MIDNIGHT CRICKETS',
     '16-BIT SUMMER FIELD · PURE CRICKETS, POND FROGS & BROOK',
-    { crickets: 0.34, frogs: 0.54, wind: 0.24, creek: 0.26 },
+    { crickets: 0.24, frogs: 0.54, wind: 0.24, creek: 0.26 },
     null, 64, 16),
 
   stn(50, 'wild', 'DEEP SLEEP WIND',
