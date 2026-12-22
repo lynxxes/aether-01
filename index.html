@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#17191d" id="meta-theme-color" />
-  <meta name="description" content="AETHER-01 — Retro handheld music console with 50 UTC-synced live procedural stations, 12 iconic console shells (including translucent editions), and 12 handheld LCD screen themes." />
+  <meta name="description" content="AETHER-01 — Playful retro handheld music console with 50 UTC-synced live procedural stations, 12 iconic console shells (including translucent editions), and 12 handheld LCD screen themes." />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="AETHER-01" />
@@ -18,32 +18,25 @@
 <body>
   <div class="desk-surface">
     <main class="handheld" id="aether-chassis" role="application" aria-label="AETHER-01 Handheld Live Procedural Music Console">
-      <!-- Translucent Shell Internal PCB & Molded Ribs Layer (visible on Atomic Purple & Glacier Clear) -->
+      <!-- Translucent Shell Internal PCB Layer (visible on Atomic Purple & Glacier Clear) -->
       <div class="shell-pcb-internals" aria-hidden="true"></div>
-      <!-- Injection-Molded Pebble-Grain ABS Texture Overlay -->
+      <!-- Soft Injection-Molded Matte Pebble-Grain Texture Overlay -->
       <div class="shell-grain-overlay" aria-hidden="true"></div>
-      <!-- Molded Handheld Forehead Seam Grooves -->
-      <div class="shell-forehead-grooves" aria-hidden="true"></div>
-
-      <!-- Subtle Molded Corner Micro-Screws -->
-      <span class="screw screw-tl" aria-hidden="true"></span>
-      <span class="screw screw-tr" aria-hidden="true"></span>
-      <span class="screw screw-bl" aria-hidden="true"></span>
 
       <!-- ================================================================
-           ZONE 1: TOP CONSOLE HEADER + INTEGRATED HARDWARE POWER SLIDE SWITCH
+           ZONE 1: PLAYFUL ROUNDED CONSOLE HEADER + POWER SLIDE SWITCH & LED
            ================================================================ -->
       <header class="hh-header">
         <div class="brand-stack">
           <div class="brand-row">
             <h1 class="brand-main">AETHER-01</h1>
-            <span class="brand-tm">TM</span>
           </div>
-          <div class="brand-sub">STEREO MUSIC HANDHELD // 50 LIVE</div>
+          <div class="brand-sub">POCKET MUSIC CONSOLE · 50 LIVE</div>
         </div>
 
-        <!-- Integrated Ridged Hardware Power / Live Audio Slide Switch -->
+        <!-- Integrated Playful Hardware Power / Live Audio Slide Switch + Jewel LED -->
         <div class="pwr-switch-unit">
+          <span class="led-jewel" id="led-pwr" aria-hidden="true"></span>
           <span class="sw-label" id="sw-lbl-off">OFF</span>
           <button type="button" class="hw-slide-switch" id="btn-play" role="switch" aria-checked="false" aria-label="Power and Live Playback Slide Switch">
             <span class="sw-track">
@@ -56,107 +49,88 @@
         </div>
       </header>
 
-      <div class="chassis-seam" aria-hidden="true"></div>
-
       <!-- ================================================================
-           ZONE 2: COMPACT HANDHELD BOX DOT-MATRIX LCD (100% NON-TOUCH)
+           ZONE 2: EDGE-TO-EDGE ROUNDED LCD SCREEN (100% NON-TOUCH)
+           No side bar, no top text bar — full spacious display inside bezel!
            ================================================================ -->
       <section class="gb-screen-housing" aria-label="Non-Touch Dot-Matrix LCD Screen">
         <div class="gb-lens">
-          <!-- Classic Handheld Dual Accent Top Lens Stripe -->
-          <div class="lens-top-bar" aria-hidden="true">
-            <span class="lens-stripes"></span>
-            <span class="lens-title">DOT MATRIX WITH STEREO SYNTH</span>
-            <span class="lens-stripes lens-stripes-short"></span>
-          </div>
+          <!-- Strictly Non-Touch Dot-Matrix LCD Screen filling the lens -->
+          <div class="lcd-screen" id="lcd-screen" aria-live="polite">
+            <div class="lcd-dot-grid" aria-hidden="true"></div>
+            <div class="lcd-glass-glare" aria-hidden="true"></div>
 
-          <div class="lens-body">
-            <!-- Iconic Left-Bezel Glowing ON AIR Power LED -->
-            <div class="bezel-led-col" aria-hidden="true">
-              <span class="led-jewel" id="led-pwr"></span>
-              <span class="bezel-led-txt">AIR</span>
-              <div class="bezel-sig" id="sig-bars">
-                <span></span><span></span><span></span>
+            <!-- VIEW A: LIVE STATION BROADCAST SCREEN -->
+            <div class="lcd-view-live" id="lcd-view-live">
+              <div class="lcd-header-bar">
+                <span id="lcd-stn-num">STN 001/050</span>
+                <span id="lcd-realm-name">WATCH &amp; HEARTH</span>
+                <span class="lcd-pill" id="lcd-live-pill">STANDBY</span>
+              </div>
+
+              <div class="lcd-title-block">
+                <div class="lcd-title-row">
+                  <span class="lcd-stn-name" id="lcd-patch">KEEPING WATCH</span>
+                  <span class="lcd-fav-star" id="lcd-fav-star" hidden>★</span>
+                </div>
+                <div class="lcd-scene-desc" id="lcd-scene">WATCHTOWER WALL · NIGHT WIND, BRAZIER FIRE &amp; CALM PADS</div>
+              </div>
+
+              <!-- Pixel-Art Realm Emblem + Live Oscilloscope Canvas -->
+              <div class="lcd-visual-box">
+                <canvas id="lcd-pixel-art" class="lcd-pixel-art" width="60" height="60" aria-hidden="true"></canvas>
+                <div class="lcd-scope-col">
+                  <canvas id="lcd-scope" class="lcd-scope" width="210" height="40" aria-hidden="true"></canvas>
+                  <div class="lcd-style-row">
+                    <span class="lcd-style-badge" id="lcd-style-badge">PADS · D MIN</span>
+                    <span class="lcd-sleep-mini" id="lcd-sleep">SLP: OFF</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 50-Station Frequency Scale -->
+              <div class="lcd-tuner-scale" aria-hidden="true">
+                <div class="tuner-ticks-bar">
+                  <div class="tuner-cursor" id="lcd-tuner-cursor"></div>
+                </div>
+                <div class="tuner-labels">
+                  <span>001</span><span>013</span><span>025</span><span>038</span><span>050</span>
+                </div>
+              </div>
+
+              <!-- UTC Sync & Hardware Button Legend -->
+              <div class="lcd-meta-row">
+                <span id="lcd-sync-status">SYNC: 00:00:00Z · B0</span>
+                <span id="lcd-combo-mini">ONYX POCKET · DMG OLIVE</span>
+              </div>
+              <div class="lcd-hint-bar">
+                <span>◄►:STN</span>
+                <span>▲▼:BANK</span>
+                <span>A:RAND</span>
+                <span>B:FAV</span>
+                <span>SEL:SYS</span>
               </div>
             </div>
 
-            <!-- Strictly Non-Touch Dot-Matrix LCD Screen -->
-            <div class="lcd-screen" id="lcd-screen" aria-live="polite">
-              <div class="lcd-dot-grid" aria-hidden="true"></div>
-              <div class="lcd-glass-glare" aria-hidden="true"></div>
-
-              <!-- VIEW A: LIVE STATION BROADCAST SCREEN -->
-              <div class="lcd-view-live" id="lcd-view-live">
-                <div class="lcd-header-bar">
-                  <span id="lcd-stn-num">STN 001/050</span>
-                  <span id="lcd-realm-name">WATCH &amp; HEARTH</span>
-                  <span class="lcd-pill" id="lcd-live-pill">STANDBY</span>
-                </div>
-
-                <div class="lcd-title-block">
-                  <div class="lcd-title-row">
-                    <span class="lcd-stn-name" id="lcd-patch">KEEPING WATCH</span>
-                    <span class="lcd-fav-star" id="lcd-fav-star" hidden>★</span>
-                  </div>
-                  <div class="lcd-scene-desc" id="lcd-scene">WATCHTOWER WALL · NIGHT WIND, BRAZIER FIRE &amp; CALM PADS</div>
-                </div>
-
-                <!-- Pixel-Art Realm Emblem + Live Oscilloscope Canvas -->
-                <div class="lcd-visual-box">
-                  <canvas id="lcd-pixel-art" class="lcd-pixel-art" width="52" height="52" aria-hidden="true"></canvas>
-                  <div class="lcd-scope-col">
-                    <canvas id="lcd-scope" class="lcd-scope" width="180" height="36" aria-hidden="true"></canvas>
-                    <div class="lcd-style-row">
-                      <span class="lcd-style-badge" id="lcd-style-badge">PADS · D MIN</span>
-                      <span class="lcd-sleep-mini" id="lcd-sleep">SLP: OFF</span>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- 50-Station Frequency Scale -->
-                <div class="lcd-tuner-scale" aria-hidden="true">
-                  <div class="tuner-ticks-bar">
-                    <div class="tuner-cursor" id="lcd-tuner-cursor"></div>
-                  </div>
-                  <div class="tuner-labels">
-                    <span>001</span><span>013</span><span>025</span><span>038</span><span>050</span>
-                  </div>
-                </div>
-
-                <!-- UTC Sync & Hardware Button Legend -->
-                <div class="lcd-meta-row">
-                  <span id="lcd-sync-status">SYNC: 00:00:00Z · B0</span>
-                  <span id="lcd-combo-mini">ONYX POCKET · DMG OLIVE</span>
-                </div>
-                <div class="lcd-hint-bar">
-                  <span>◄►:STN</span>
-                  <span>▲▼:BANK</span>
-                  <span>A:RAND</span>
-                  <span>B:FAV</span>
-                  <span>SEL:SYS</span>
-                </div>
+            <!-- VIEW B: IN-LCD GAME BOY SYS OS (100% D-PAD + A/B NAVIGATED) -->
+            <div class="lcd-view-sys" id="lcd-view-sys" hidden>
+              <div class="lcd-header-bar">
+                <span id="sys-header-title">SYS // HARDWARE CONFIG</span>
+                <span id="sys-combo-count">144 COMBOS</span>
               </div>
 
-              <!-- VIEW B: IN-LCD GAME BOY SYS OS (100% D-PAD + A/B NAVIGATED) -->
-              <div class="lcd-view-sys" id="lcd-view-sys" hidden>
-                <div class="lcd-header-bar">
-                  <span id="sys-header-title">SYS // HARDWARE CONFIG</span>
-                  <span id="sys-combo-count">144 COMBOS</span>
-                </div>
+              <!-- Main SYS Menu List (8 Rows navigated via D-Pad ▲/▼ & ◄/► & A) -->
+              <div class="lcd-os-menu" id="sys-main-menu"></div>
 
-                <!-- Main SYS Menu List (8 Rows navigated via D-Pad ▲/▼ & ◄/► & A) -->
-                <div class="lcd-os-menu" id="sys-main-menu"></div>
+              <!-- Favorites Sub-Menu (navigated via D-Pad ▲/▼ & A to tune, B to return) -->
+              <div class="lcd-os-menu" id="sys-fav-menu" hidden></div>
 
-                <!-- Favorites Sub-Menu (navigated via D-Pad ▲/▼ & A to tune, B to return) -->
-                <div class="lcd-os-menu" id="sys-fav-menu" hidden></div>
-
-                <div class="lcd-sys-status" id="sys-toast">D-PAD: NAVIGATE · A: SET · B: EXIT</div>
-                <div class="lcd-hint-bar" id="sys-hint-bar">
-                  <span>▲▼:MOVE</span>
-                  <span>◄►:CHANGE</span>
-                  <span>A:SELECT</span>
-                  <span>B:BACK</span>
-                </div>
+              <div class="lcd-sys-status" id="sys-toast">D-PAD: NAVIGATE · A: SET · B: EXIT</div>
+              <div class="lcd-hint-bar" id="sys-hint-bar">
+                <span>▲▼:MOVE</span>
+                <span>◄►:CHANGE</span>
+                <span>A:SELECT</span>
+                <span>B:BACK</span>
               </div>
             </div>
           </div>
@@ -190,7 +164,7 @@
           </div>
         </div>
 
-        <!-- Compact 4-Digit Mechanical Counter (Shows Station # or Sleep Countdown) -->
+        <!-- Compact Rounded 4-Digit Counter (Shows Station # or Sleep Countdown) -->
         <div class="odo-unit">
           <div class="odometer" id="timer-odometer" aria-label="Station and Sleep Counter Readout">
             <div class="odo-drum" id="odo-d1"><div class="odo-strip"></div></div>
@@ -204,11 +178,10 @@
       </section>
 
       <!-- ================================================================
-           ZONE 4: RAISED HANDHELD CONSOLE CONTROLS (D-PAD + WIDELY SPACED B & A)
-           No oval recessed tray — individual realistic molded shell sockets!
+           ZONE 4: BIGGER PLAYFUL D-PAD + BIGGER WIDELY-SPACED B & A BUTTONS
            ================================================================ -->
       <section class="gb-primary-deck" aria-label="Handheld Primary Navigation Controls">
-        <!-- Classic Molded Cross D-Pad in Flush Shell Cutout -->
+        <!-- Chunky Rounded Cross D-Pad in Flush Shell Cutout -->
         <div class="dpad-zone">
           <div class="dpad-shell-well" aria-hidden="true">
             <span class="dpad-well-v"></span>
@@ -223,7 +196,7 @@
           </div>
         </div>
 
-        <!-- Widely Spaced Classic Handheld B & A Buttons in Individual Molded Sockets -->
+        <!-- Bigger Juicy Widely Spaced B & A Buttons in Individual Rounded Sockets -->
         <div class="ab-zone">
           <div class="ab-col ab-b-col">
             <div class="btn-socket">
@@ -243,7 +216,7 @@
       </section>
 
       <!-- ================================================================
-           ZONE 5: ANGLED SELECT / START PILLS + BOTTOM-RIGHT CORNER SPEAKER
+           ZONE 5: RAISED CENTERED SELECT / START PILLS + BIGGER ROUNDED CORNER SPEAKER
            ================================================================ -->
       <footer class="gb-bottom-deck">
         <div class="pill-pair">
@@ -261,10 +234,14 @@
           </div>
         </div>
 
-        <!-- Iconic Game Boy 6 Diagonal Slotted Speaker Grille Tucked in Bottom-Right Corner -->
+        <!-- Playdate x Game Boy Bigger Rounded Perforated Speaker Grille in Bottom-Right Corner -->
         <div class="gb-speaker-corner" aria-hidden="true">
-          <div class="gb-speaker-vents">
-            <span></span><span></span><span></span><span></span><span></span><span></span>
+          <div class="speaker-grille-round">
+            <span class="spk-row spk-r3"><i></i><i></i><i></i></span>
+            <span class="spk-row spk-r5"><i></i><i></i><i></i><i></i><i></i></span>
+            <span class="spk-row spk-r5"><i></i><i></i><i></i><i></i><i></i></span>
+            <span class="spk-row spk-r5"><i></i><i></i><i></i><i></i><i></i></span>
+            <span class="spk-row spk-r3"><i></i><i></i><i></i></span>
           </div>
         </div>
       </footer>

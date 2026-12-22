@@ -534,8 +534,8 @@ function syncTransportUI() {
   dom.swLblOff.classList.toggle('lit', !playing);
   dom.swLblOn.classList.toggle('lit', playing);
   dom.lcdLivePill.textContent = playing ? '● ON AIR' : 'STANDBY';
-  dom.ledPwr.classList.toggle('on', playing);
-  dom.sigBars.classList.toggle('live', playing);
+  if (dom.ledPwr) dom.ledPwr.classList.toggle('on', playing);
+  if (dom.sigBars) dom.sigBars.classList.toggle('live', playing);
   renderOdometer();
   renderSyncTelemetry();
   updateMediaSession();

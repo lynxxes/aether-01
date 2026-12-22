@@ -651,18 +651,18 @@ body {
 @media (min-width: 500px) and (min-height: 700px) {
   .handheld {
     height: min(94dvh, 840px);
-    /* Iconic classic handheld asymmetrical curved bottom-right corner! */
-    border-radius: 22px 22px 62px 22px;
-    padding: 16px 18px 16px 18px;
+    /* Playful Playdate x Game Boy pillowy rounded silhouette */
+    border-radius: 34px 34px 48px 34px;
+    padding: 18px 18px 18px 18px;
     box-shadow:
       0 36px 84px rgba(0, 0, 0, 0.8),
       0 14px 32px rgba(0, 0, 0, 0.58),
-      inset 0 2px 2px var(--edge-hi),
-      inset 0 -8px 16px rgba(0, 0, 0, 0.42);
+      inset 0 2px 3px var(--edge-hi),
+      inset 0 -8px 16px rgba(0, 0, 0, 0.38);
   }
 }
 
-/* Fine Injection-Molded Pebble-Grain ABS Micro-Texture (SVG feTurbulence) */
+/* Soft Injection-Molded Matte Pebble-Grain Texture Overlay */
 .shell-grain-overlay {
   position: absolute;
   inset: 0;
@@ -674,7 +674,7 @@ body {
   mix-blend-mode: overlay;
 }
 
-/* Translucent Shell Internal PCB, Copper Traces, DSP Chip & Molded Screw Bosses */
+/* Translucent Shell Internal PCB, Copper Traces, DSP Chip & Rounded Speaker Coil (Zero Screws) */
 .shell-pcb-internals {
   position: absolute;
   inset: 0;
@@ -682,71 +682,16 @@ body {
   pointer-events: none;
   opacity: var(--pcb-opacity);
   background-color: var(--pcb-tint);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 390 844' preserveAspectRatio='xMidYMid slice'%3E%3Crect width='390' height='844' fill='%23162421' fill-opacity='0.44'/%3E%3C!-- Molded internal structural ribs --%3E%3Cg stroke='%23ffffff' stroke-opacity='0.14' stroke-width='2' fill='none'%3E%3Crect x='14' y='14' width='362' height='816' rx='18'/%3E%3Cline x1='14' y1='52' x2='376' y2='52'/%3E%3Cline x1='14' y1='378' x2='376' y2='378'/%3E%3Cline x1='14' y1='455' x2='376' y2='455'/%3E%3C/g%3E%3C!-- PCB copper bus traces --%3E%3Cg stroke='%23e8c476' stroke-opacity='0.26' stroke-width='2.2' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M95 565 L95 495 L165 495 L165 410'/%3E%3Cpath d='M108 565 L108 505 L178 505 L178 410'/%3E%3Cpath d='M121 565 L121 515 L191 515 L191 410'/%3E%3Cpath d='M242 595 L242 520 L215 520 L215 410'/%3E%3Cpath d='M316 560 L316 508 L228 508 L228 410'/%3E%3Cpath d='M165 695 L165 630 L195 630 L195 560'/%3E%3Cpath d='M225 695 L225 630 L205 630 L205 560'/%3E%3Cpath d='M328 742 L270 742 L270 650 L238 650'/%3E%3C/g%3E%3C!-- Ribbon cable flex strip under LCD --%3E%3Crect x='158' y='350' width='74' height='74' rx='3' fill='%23b57232' fill-opacity='0.28' stroke='%23f5c878' stroke-opacity='0.3'/%3E%3C!-- Central AETHER DSP IC Chip --%3E%3Crect x='144' y='528' width='86' height='76' rx='6' fill='%23101218' fill-opacity='0.52' stroke='%23d8dce8' stroke-opacity='0.26' stroke-width='1.5'/%3E%3Ctext x='187' y='564' text-anchor='middle' font-family='monospace' font-size='9' fill='%23ffffff' fill-opacity='0.32' font-weight='bold'%3EAETHER-DSP%3C/text%3E%3Ctext x='187' y='578' text-anchor='middle' font-family='monospace' font-size='7' fill='%23ffffff' fill-opacity='0.22'%3E48KHZ-UTC%3C/text%3E%3C!-- Gold contact test pads & capacitors --%3E%3Cg fill='%23f2ca74' fill-opacity='0.34'%3E%3Ccircle cx='56' cy='484' r='4.5'/%3E%3Ccircle cx='72' cy='484' r='4.5'/%3E%3Ccircle cx='336' cy='484' r='4.5'/%3E%3Ccircle cx='144' cy='648' r='4'/%3E%3Ccircle cx='160' cy='648' r='4'/%3E%3Ccircle cx='248' cy='668' r='4.5'/%3E%3Ccircle cx='264' cy='668' r='4.5'/%3E%3C/g%3E%3C!-- Speaker coil silhouette bottom right --%3E%3Ccircle cx='322' cy='764' r='36' fill='%2312141a' fill-opacity='0.44' stroke='%23d8c49a' stroke-opacity='0.28' stroke-width='2'/%3E%3Ccircle cx='322' cy='764' r='16' fill='%23c49e52' fill-opacity='0.26'/%3E%3C!-- Internal molded plastic screw bosses --%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.26' stroke-width='2.5'%3E%3Ccircle cx='26' cy='26' r='10'/%3E%3Ccircle cx='364' cy='26' r='10'/%3E%3Ccircle cx='26' cy='814' r='10'/%3E%3Ccircle cx='26' cy='468' r='9'/%3E%3Ccircle cx='364' cy='468' r='9'/%3E%3C/g%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 390 844' preserveAspectRatio='xMidYMid slice'%3E%3Crect width='390' height='844' fill='%23162421' fill-opacity='0.44'/%3E%3C!-- Soft rounded internal shell rim --%3E%3Crect x='14' y='14' width='362' height='816' rx='30' stroke='%23ffffff' stroke-opacity='0.14' stroke-width='2' fill='none'/%3E%3C!-- PCB copper bus traces --%3E%3Cg stroke='%23e8c476' stroke-opacity='0.26' stroke-width='2.2' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M95 565 L95 495 L165 495 L165 400'/%3E%3Cpath d='M108 565 L108 505 L178 505 L178 400'/%3E%3Cpath d='M121 565 L121 515 L191 515 L191 400'/%3E%3Cpath d='M242 595 L242 520 L215 520 L215 400'/%3E%3Cpath d='M316 560 L316 508 L228 508 L228 400'/%3E%3Cpath d='M165 695 L165 630 L195 630 L195 560'/%3E%3Cpath d='M225 695 L225 630 L205 630 L205 560'/%3E%3Cpath d='M324 762 L270 762 L270 650 L238 650'/%3E%3C/g%3E%3C!-- Ribbon cable flex strip under LCD --%3E%3Crect x='158' y='340' width='74' height='74' rx='6' fill='%23b57232' fill-opacity='0.28' stroke='%23f5c878' stroke-opacity='0.3'/%3E%3C!-- Central AETHER DSP IC Chip --%3E%3Crect x='144' y='524' width='86' height='76' rx='10' fill='%23101218' fill-opacity='0.52' stroke='%23d8dce8' stroke-opacity='0.26' stroke-width='1.5'/%3E%3Ctext x='187' y='560' text-anchor='middle' font-family='monospace' font-size='9' fill='%23ffffff' fill-opacity='0.34' font-weight='bold'%3EAETHER-DSP%3C/text%3E%3Ctext x='187' y='574' text-anchor='middle' font-family='monospace' font-size='7' fill='%23ffffff' fill-opacity='0.24'%3E48KHZ-UTC%3C/text%3E%3C!-- Gold contact test pads --%3E%3Cg fill='%23f2ca74' fill-opacity='0.34'%3E%3Ccircle cx='56' cy='484' r='4.5'/%3E%3Ccircle cx='72' cy='484' r='4.5'/%3E%3Ccircle cx='336' cy='484' r='4.5'/%3E%3Ccircle cx='144' cy='648' r='4'/%3E%3Ccircle cx='160' cy='648' r='4'/%3E%3Ccircle cx='248' cy='668' r='4.5'/%3E%3Ccircle cx='264' cy='668' r='4.5'/%3E%3C/g%3E%3C!-- Larger rounded speaker coil behind bottom-right corner grille --%3E%3Ccircle cx='324' cy='762' r='44' fill='%2312141a' fill-opacity='0.44' stroke='%23d8c49a' stroke-opacity='0.3' stroke-width='2'/%3E%3Ccircle cx='324' cy='762' r='19' fill='%23c49e52' fill-opacity='0.28'/%3E%3C/svg%3E");
   background-size: cover;
   background-position: center;
   transition: opacity 0.25s ease;
 }
 
-/* Iconic Molded Handheld Forehead Vertical Seam Grooves (Classic DMG Detail) */
-.shell-forehead-grooves {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 46px;
-  pointer-events: none;
-  z-index: 1;
-}
-.shell-forehead-grooves::before,
-.shell-forehead-grooves::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: linear-gradient(90deg, var(--seam-dark) 0%, var(--seam-dark) 50%, var(--seam-light) 50%, var(--seam-light) 100%);
-  opacity: 0.72;
-}
-.shell-forehead-grooves::before { left: 26px; }
-.shell-forehead-grooves::after  { right: 26px; }
-
-.chassis-seam {
-  flex: 0 0 auto;
-  height: 2px;
-  margin: -3px -16px 0 -16px;
-  background: linear-gradient(180deg, var(--seam-dark) 0%, var(--seam-dark) 50%, var(--seam-light) 50%, var(--seam-light) 100%);
-  opacity: 0.82;
-}
-
-@media (min-width: 500px) and (min-height: 700px) {
-  .chassis-seam { margin: -3px -18px 0 -18px; }
-}
-
-.screw {
-  position: absolute;
-  width: 7.5px;
-  height: 7.5px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, var(--screw-hi), var(--screw-lo) 76%);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.24), 0 1px 1px rgba(0, 0, 0, 0.56);
-  pointer-events: none;
-  z-index: 4;
-}
-.screw::before, .screw::after {
-  content: ""; position: absolute; left: 50%; top: 50%; background: rgba(0,0,0,0.68);
-  transform: translate(-50%, -50%) rotate(25deg);
-}
-.screw::before { width: 4.4px; height: 1px; }
-.screw::after { width: 1px; height: 4.4px; }
-.screw-tl { top: 7px; left: 7px; }
-.screw-tr { top: 7px; right: 7px; }
-.screw-bl { bottom: 8px; left: 8px; }
-
 .micro-silk {
   font-size: 7.4px;
   font-weight: 800;
-  letter-spacing: 0.13em;
+  letter-spacing: 0.12em;
   color: var(--silk-sub);
   text-shadow: var(--silk-shadow);
   text-transform: uppercase;
@@ -754,34 +699,27 @@ body {
 }
 
 /* ============================================================================
-   ZONE 1: TOP CONSOLE HEADER + INTEGRATED HARDWARE POWER SLIDE SWITCH
+   ZONE 1: PLAYFUL ROUNDED CONSOLE HEADER + POWER SLIDE SWITCH & JEWEL LED
    ============================================================================ */
 .hh-header {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 14px;
+  padding: 2px 4px 0 4px;
   gap: 8px;
 }
 
 .brand-stack { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.brand-row { display: flex; align-items: baseline; gap: 3px; }
+.brand-row { display: flex; align-items: baseline; gap: 4px; }
 .brand-main {
   margin: 0;
-  font-size: clamp(13px, 3.6vw, 15px);
+  font-size: clamp(14px, 4vw, 16.5px);
   font-weight: 900;
-  letter-spacing: 0.14em;
-  font-style: italic;
+  letter-spacing: 0.12em;
   color: var(--silk-main);
   text-shadow: var(--silk-shadow);
   line-height: 1.05;
-}
-.brand-tm {
-  font-size: 6.5px;
-  font-weight: 900;
-  color: var(--silk-sub);
-  vertical-align: super;
 }
 .brand-sub {
   font-size: 7px;
@@ -792,17 +730,33 @@ body {
   white-space: nowrap;
 }
 
-/* Integrated Ridged Hardware Power Slide Switch (Game Boy ON/OFF aesthetic) */
+/* Integrated Playful Power Slide Switch + Glowing Jewel LED */
 .pwr-switch-unit {
   display: flex;
   align-items: center;
   gap: 5px;
 }
 
+.led-jewel {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 2px;
+  background: radial-gradient(circle at 34% 30%, #4a2a20, #1c0f0c 72%);
+  border: 1px solid rgba(0, 0, 0, 0.85);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.85), 0 1px 0 var(--edge-hi);
+  transition: all 0.24s ease;
+}
+
+.led-jewel.on {
+  background: radial-gradient(circle at 34% 30%, #fff4dc, var(--accent) 52%, var(--accent-hot) 100%);
+  box-shadow: 0 0 11px var(--accent-glow), 0 0 3px #fff;
+}
+
 .sw-label {
   font-size: 7.5px;
   font-weight: 900;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.11em;
   color: var(--silk-dim);
   text-shadow: var(--silk-shadow);
   transition: color 0.18s ease;
@@ -816,15 +770,15 @@ body {
 .hw-slide-switch {
   appearance: none;
   position: relative;
-  width: 62px;
+  width: 60px;
   height: 24px;
   padding: 3px;
-  border-radius: 6px;
+  border-radius: 12px;
   border: 1px solid var(--key-border);
   background: var(--socket-bg);
   box-shadow:
     inset 0 3px 6px rgba(0, 0, 0, 0.9),
-    0 1px 0 var(--edge-hi);
+    0 1.5px 0 var(--edge-hi);
   cursor: pointer;
 }
 
@@ -833,7 +787,7 @@ body {
   display: block;
   width: 100%;
   height: 100%;
-  border-radius: 3.5px;
+  border-radius: 9px;
   background: linear-gradient(90deg, rgba(255, 110, 26, 0.1) 0%, #101216 55%);
   transition: background 0.2s ease;
 }
@@ -849,11 +803,11 @@ body {
   bottom: 0;
   left: 0;
   width: 54%;
-  border-radius: 3px;
-  background: linear-gradient(180deg, #525660 0%, #2b2e35 100%);
+  border-radius: 8px;
+  background: linear-gradient(180deg, #565a65 0%, #2c2f36 100%);
   border: 1px solid #090a0d;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
     0 2px 4px rgba(0, 0, 0, 0.75);
   display: flex;
   align-items: center;
@@ -866,17 +820,18 @@ body {
 }
 
 .sw-ribs {
-  width: 14px;
-  height: 10px;
+  width: 13px;
+  height: 9px;
   background: repeating-linear-gradient(90deg, rgba(0,0,0,0.75) 0 1.5px, rgba(255,255,255,0.22) 1.5px 3.5px);
 }
 
 /* ============================================================================
-   ZONE 2: COMPACT HANDHELD BOX DOT-MATRIX LCD (STRICTLY NON-TOUCH!)
+   ZONE 2: EDGE-TO-EDGE ROUNDED LCD SCREEN (STRICTLY NON-TOUCH!)
+   Slim playful Playdate x Game Boy bezel — screen fills the whole window!
    ============================================================================ */
 .gb-screen-housing {
   flex: 0 0 auto;
-  height: clamp(236px, 34.5dvh, 292px);
+  height: clamp(232px, 34dvh, 286px);
   display: flex;
   flex-direction: column;
 }
@@ -886,103 +841,15 @@ body {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding: 8px 11px 10px 8px;
-  /* Iconic classic handheld asymmetrical bottom-right curved lens bezel */
-  border-radius: 13px 13px 34px 13px;
+  padding: 7px;
+  border-radius: 20px;
   background: var(--lens-bg);
   border: 1.5px solid rgba(0, 0, 0, 0.8);
   box-shadow:
-    inset 0 2px 4px rgba(255, 255, 255, 0.1),
+    inset 0 2px 4px rgba(255, 255, 255, 0.12),
     inset 0 -3px 8px rgba(0, 0, 0, 0.65),
     0 2px 0 var(--edge-hi),
-    0 4px 10px rgba(0, 0, 0, 0.35);
-}
-
-.lens-top-bar {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 2px;
-}
-
-.lens-stripes {
-  flex: 1 1 auto;
-  height: 5px;
-  border-top: 2px solid var(--lens-stripe-a);
-  border-bottom: 2px solid var(--lens-stripe-b);
-  opacity: 0.92;
-}
-.lens-stripes-short { flex: 0 0 22px; }
-
-.lens-title {
-  flex: 0 0 auto;
-  font-size: 6.5px;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  color: #c8ccd6;
-  white-space: nowrap;
-}
-
-.lens-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  align-items: stretch;
-  gap: 8px;
-}
-
-/* Iconic Left-Bezel Glowing ON AIR Jewel LED */
-.bezel-led-col {
-  flex: 0 0 24px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  padding-bottom: 10px;
-}
-
-.led-jewel {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 34% 30%, #4a2a20, #1c0f0c 72%);
-  border: 1px solid rgba(0, 0, 0, 0.9);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.85);
-  transition: all 0.24s ease;
-}
-
-.led-jewel.on {
-  background: radial-gradient(circle at 34% 30%, #fff4dc, var(--accent) 52%, var(--accent-hot) 100%);
-  box-shadow: 0 0 12px var(--accent-glow), 0 0 4px #fff;
-}
-
-.bezel-led-txt {
-  font-size: 6.2px;
-  font-weight: 900;
-  letter-spacing: 0.1em;
-  color: #b4b9c4;
-}
-
-.bezel-sig {
-  display: flex;
-  flex-direction: column;
-  gap: 2.5px;
-  margin-top: 2px;
-}
-.bezel-sig span {
-  display: block;
-  width: 8px;
-  height: 2px;
-  border-radius: 1px;
-  background: rgba(255, 255, 255, 0.16);
-  transition: background 0.2s ease, box-shadow 0.2s ease;
-}
-.bezel-sig.live span {
-  background: var(--accent);
-  box-shadow: 0 0 5px var(--accent-glow);
+    0 5px 12px rgba(0, 0, 0, 0.32);
 }
 
 /* STRICTLY NON-TOUCH DOT-MATRIX LCD DISPLAY */
@@ -999,15 +866,14 @@ body {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 7px 9px 6px 9px;
-  border-radius: 4px;
+  padding: 9px 11px 8px 11px;
+  border-radius: 13px;
   background: var(--lcd-bg);
   border: 2px solid #0b0d0e;
-  /* Realistic recessed shadow showing LCD glass sits slightly below outer bezel */
   box-shadow:
-    inset 4px 5px 12px rgba(0, 0, 0, 0.5),
-    inset -2px -2px 6px rgba(0, 0, 0, 0.28),
-    0 1px 0 rgba(255, 255, 255, 0.12);
+    inset 3px 4px 12px rgba(0, 0, 0, 0.48),
+    inset -2px -2px 6px rgba(0, 0, 0, 0.25),
+    0 1px 0 rgba(255, 255, 255, 0.14);
   overflow: hidden;
   transition: background 0.25s ease;
 }
@@ -1125,10 +991,10 @@ body {
 }
 
 .lcd-pixel-art {
-  flex: 0 0 50px;
-  width: 50px;
-  height: 50px;
-  border-radius: 3px;
+  flex: 0 0 56px;
+  width: 56px;
+  height: 56px;
+  border-radius: 5px;
   border: 1px solid var(--lcd-fg-dim);
   background: var(--lcd-scope-bg);
   image-rendering: pixelated;
@@ -1139,14 +1005,14 @@ body {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
 }
 
 .lcd-scope {
   width: 100%;
-  height: 35px;
+  height: 40px;
   display: block;
-  border-radius: 2px;
+  border-radius: 4px;
   background: var(--lcd-scope-bg);
 }
 
@@ -1513,15 +1379,15 @@ body {
 @keyframes blink-colon { 0% { opacity: 1; } 50% { opacity: 0.2; } }
 
 /* ============================================================================
-   ZONE 4: RAISED HANDHELD CONTROLS — FLUSH CROSS D-PAD + WIDELY SPACED B & A
-   (Zero oval tray under A/B — individual molded circular shell sockets!)
+   ZONE 4: BIGGER PLAYFUL D-PAD + BIGGER WIDELY SPACED B & A BUTTONS
+   (Playdate x Game Boy rounded materiality — zero oval tray!)
    ============================================================================ */
 .gb-primary-deck {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: clamp(12px, 2.4dvh, 24px) 10px clamp(6px, 1.4dvh, 14px) 10px;
+  padding: clamp(14px, 2.6dvh, 26px) 6px clamp(4px, 1dvh, 10px) 8px;
   gap: 10px;
 }
 
@@ -1543,22 +1409,22 @@ body {
 .dpad-well-h {
   position: absolute;
   background: var(--socket-bg);
-  border-radius: 9px;
+  border-radius: 13px;
   box-shadow:
     inset 0 3px 6px rgba(0, 0, 0, 0.92),
     0 1.5px 0 var(--socket-rim);
 }
 .dpad-well-v {
-  top: 2px; bottom: 2px; left: 50%; transform: translateX(-50%); width: 36%;
+  top: 2px; bottom: 2px; left: 50%; transform: translateX(-50%); width: 37%;
 }
 .dpad-well-h {
-  left: 2px; right: 2px; top: 50%; transform: translateY(-50%); height: 36%;
+  left: 2px; right: 2px; top: 50%; transform: translateY(-50%); height: 37%;
 }
 
 .dpad {
   position: relative;
-  width: clamp(106px, 29.5vw, 122px);
-  height: clamp(106px, 29.5vw, 122px);
+  width: clamp(118px, 32.5vw, 136px);
+  height: clamp(118px, 32.5vw, 136px);
 }
 
 .dpad-arm {
@@ -1568,43 +1434,43 @@ body {
   background: linear-gradient(180deg, var(--key-top) 0%, var(--key-bot) 100%);
   color: var(--key-glyph);
   font-family: inherit;
-  font-size: 10.5px;
+  font-size: 11px;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   padding: 0;
   box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.2),
-    inset 0 -2px 3px rgba(0, 0, 0, 0.45),
-    0 4px 6px rgba(0, 0, 0, 0.65);
+    inset 0 2px 1px rgba(255, 255, 255, 0.22),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.45),
+    0 4px 7px rgba(0, 0, 0, 0.65);
   transition: transform 0.045s ease, box-shadow 0.045s ease, filter 0.045s ease;
 }
 
-/* Classic Molded Grip Ridges on Every Arm of the Game Boy D-Pad */
+/* Soft Molded Grip Ridges on Every Arm of the Cross D-Pad */
 .dpad-arm::after {
   content: "";
   position: absolute;
   pointer-events: none;
-  opacity: 0.38;
+  opacity: 0.36;
 }
 .dpad-up::after,
 .dpad-down::after {
-  width: 50%;
+  width: 48%;
   height: 9px;
   background: repeating-linear-gradient(180deg, rgba(0,0,0,0.85) 0 1.5px, rgba(255,255,255,0.22) 1.5px 3px);
 }
-.dpad-up::after { top: 5px; }
-.dpad-down::after { bottom: 5px; }
+.dpad-up::after { top: 6px; }
+.dpad-down::after { bottom: 6px; }
 
 .dpad-left::after,
 .dpad-right::after {
-  height: 50%;
+  height: 48%;
   width: 9px;
   background: repeating-linear-gradient(90deg, rgba(0,0,0,0.85) 0 1.5px, rgba(255,255,255,0.22) 1.5px 3px);
 }
-.dpad-left::after { left: 5px; }
-.dpad-right::after { right: 5px; }
+.dpad-left::after { left: 6px; }
+.dpad-right::after { right: 6px; }
 
 .dpad-arm:active,
 .dpad-arm.pressed {
@@ -1617,18 +1483,18 @@ body {
 .dpad-left:active, .dpad-left.pressed   { transform: translateY(-50%) translateY(1.5px); }
 .dpad-right:active, .dpad-right.pressed { transform: translateY(-50%) translateY(1.5px); }
 
-.dpad-up    { top: 2px; left: 50%; transform: translateX(-50%); width: 32%; height: 37%; border-radius: 6px 6px 0 0; border-bottom: none; padding-top: 9px; }
-.dpad-down  { bottom: 2px; left: 50%; transform: translateX(-50%); width: 32%; height: 37%; border-radius: 0 0 6px 6px; border-top: none; padding-bottom: 9px; }
-.dpad-left  { left: 2px; top: 50%; transform: translateY(-50%); width: 37%; height: 32%; border-radius: 6px 0 0 6px; border-right: none; padding-left: 9px; }
-.dpad-right { right: 2px; top: 50%; transform: translateY(-50%); width: 37%; height: 32%; border-radius: 0 6px 6px 0; border-left: none; padding-right: 9px; }
+.dpad-up    { top: 2px; left: 50%; transform: translateX(-50%); width: 33%; height: 37%; border-radius: 10px 10px 0 0; border-bottom: none; padding-top: 10px; }
+.dpad-down  { bottom: 2px; left: 50%; transform: translateX(-50%); width: 33%; height: 37%; border-radius: 0 0 10px 10px; border-top: none; padding-bottom: 10px; }
+.dpad-left  { left: 2px; top: 50%; transform: translateY(-50%); width: 37%; height: 33%; border-radius: 10px 0 0 10px; border-right: none; padding-left: 10px; }
+.dpad-right { right: 2px; top: 50%; transform: translateY(-50%); width: 37%; height: 33%; border-radius: 0 10px 10px 0; border-left: none; padding-right: 10px; }
 
 .dpad-center {
   position: absolute;
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  width: 32%;
-  height: 32%;
+  width: 33%;
+  height: 33%;
   background: var(--key-bot);
   z-index: 2;
   pointer-events: none;
@@ -1646,13 +1512,13 @@ body {
   box-shadow: inset 0 2px 5px rgba(0,0,0,0.9);
 }
 
-/* Widely Spaced Classic Handheld B & A Buttons in Individual Molded Shell Sockets */
+/* Bigger Juicy Widely Spaced B & A Buttons in Individual Rounded Shell Sockets */
 .ab-zone {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: clamp(24px, 7.6vw, 36px);
-  padding-right: 4px;
+  gap: clamp(22px, 6.4vw, 32px);
+  padding-right: 2px;
 }
 
 .ab-col {
@@ -1662,11 +1528,11 @@ body {
   gap: 4px;
 }
 
-/* Authentic diagonal Game Boy stagger: B lower-left, A upper-right */
-.ab-b-col { transform: translateY(15px); }
-.ab-a-col { transform: translateY(-15px); }
+/* Playful diagonal stagger: B lower-left, A upper-right */
+.ab-b-col { transform: translateY(16px); }
+.ab-a-col { transform: translateY(-16px); }
 
-/* Individual Tight Recessed Circular Button Collar Cut Directly Into Console Shell */
+/* Individual Tight Recessed Circular Button Socket Cut Directly Into Console Shell */
 .btn-socket {
   padding: 4.5px;
   border-radius: 50%;
@@ -1682,22 +1548,22 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: clamp(48px, 13.4vw, 56px);
-  height: clamp(48px, 13.4vw, 56px);
+  width: clamp(56px, 15.2vw, 64px);
+  height: clamp(56px, 15.2vw, 64px);
   border-radius: 50%;
-  border: 1.5px solid rgba(0, 0, 0, 0.85);
-  /* Realistic glossy/satin domed injection-molded ABS cap */
+  border: 1.5px solid rgba(0, 0, 0, 0.84);
+  /* Juicy satin-gloss domed Playdate x Game Boy ABS cap */
   background:
-    radial-gradient(ellipse at 32% 22%, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.06) 28%, transparent 48%),
+    radial-gradient(ellipse at 32% 22%, rgba(255, 255, 255, 0.38) 0%, rgba(255, 255, 255, 0.08) 28%, transparent 50%),
     radial-gradient(circle at 50% 62%, var(--gb-btn-top) 0%, var(--gb-btn-bot) 90%);
-  color: transparent; /* Letters stamped cleanly into the shell right below each button! */
+  color: transparent;
   font-family: inherit;
   font-size: 1px;
   cursor: pointer;
   box-shadow:
-    inset 0 2px 3px rgba(255, 255, 255, 0.32),
-    inset 0 -4px 6px rgba(0, 0, 0, 0.48),
-    0 4px 6px rgba(0, 0, 0, 0.72),
+    inset 0 2.5px 4px rgba(255, 255, 255, 0.34),
+    inset 0 -4px 7px rgba(0, 0, 0, 0.48),
+    0 5px 7px rgba(0, 0, 0, 0.72),
     0 1px 1px rgba(0, 0, 0, 0.85);
   transition: transform 0.045s ease, box-shadow 0.045s ease;
 }
@@ -1711,12 +1577,11 @@ body {
     0 1px 2px rgba(0, 0, 0, 0.65);
 }
 
-/* Iconic Molded/Silkscreened B & A Stamps Directly Below Each Button on the Shell */
+/* Crisp Playful B & A Shell Stamps Below Each Button */
 .ab-stamp {
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 900;
-  font-style: italic;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   color: var(--silk-stamp);
   text-shadow: var(--silk-shadow);
   line-height: 1;
@@ -1724,7 +1589,7 @@ body {
 }
 
 .ab-label {
-  font-size: 7px;
+  font-size: 7.2px;
   font-weight: 800;
   letter-spacing: 0.1em;
   color: var(--silk-sub);
@@ -1733,25 +1598,24 @@ body {
 }
 
 /* ============================================================================
-   ZONE 5: ANGLED SELECT/START PILLS + BOTTOM-RIGHT CORNER SPEAKER GRILLE
+   ZONE 5: RAISED CENTERED SELECT/START PILLS + BIGGER ROUNDED CORNER SPEAKER
    ============================================================================ */
 .gb-bottom-deck {
   flex: 1 1 auto;
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   justify-content: center;
   position: relative;
-  padding: 6px 6px 4px 6px;
-  min-height: 64px;
+  padding-top: clamp(14px, 3dvh, 32px);
+  padding-bottom: 10px;
+  min-height: 82px;
 }
 
 .pill-pair {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 20px;
-  padding-bottom: 10px;
-  padding-right: 44px; /* Visually balances the bottom-right corner speaker grille */
+  gap: 22px;
 }
 
 .pill-unit {
@@ -1759,12 +1623,12 @@ body {
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  transform: rotate(-24deg);
+  transform: rotate(-18deg);
 }
 
 .pill-socket {
-  padding: 3px;
-  border-radius: 11px;
+  padding: 3.5px;
+  border-radius: 13px;
   background: var(--socket-bg);
   box-shadow:
     inset 0 2px 5px rgba(0, 0, 0, 0.92),
@@ -1774,14 +1638,14 @@ body {
 .gb-pill {
   appearance: none;
   display: block;
-  width: 48px;
-  height: 13px;
-  border-radius: 8px;
+  width: 52px;
+  height: 15px;
+  border-radius: 10px;
   border: 1px solid var(--key-border);
   background: linear-gradient(180deg, var(--pill-top) 0%, var(--pill-bot) 100%);
   cursor: pointer;
   box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.28),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.3),
     inset 0 -2px 3px rgba(0, 0, 0, 0.48),
     0 2px 3px rgba(0, 0, 0, 0.65);
   transition: transform 0.05s ease, box-shadow 0.08s ease;
@@ -1804,18 +1668,18 @@ body {
 }
 
 .pill-lbl {
-  font-size: 6.8px;
+  font-size: 7px;
   font-weight: 900;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.11em;
   color: var(--silk-sub);
   text-shadow: var(--silk-shadow);
   white-space: nowrap;
 }
 
-/* Iconic Handheld Speaker Grille Tucked Tightly into Bottom-Right Corner */
+/* Bigger Rounded Playdate x Game Boy Circular Perforated Speaker Grille in Bottom-Right Corner */
 .gb-speaker-corner {
   position: absolute;
-  right: 4px;
+  right: 2px;
   bottom: 2px;
   display: flex;
   align-items: center;
@@ -1823,52 +1687,61 @@ body {
   pointer-events: none;
 }
 
-.gb-speaker-vents {
+.speaker-grille-round {
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 5.5px;
-  padding: 4px 2px;
-  transform: rotate(-28deg);
+  justify-content: center;
+  gap: 6.5px;
+  background: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.12) 0%, rgba(0, 0, 0, 0.04) 70%, transparent 100%);
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.22),
+    0 1px 0 var(--vent-rim);
 }
 
-.gb-speaker-vents span {
-  display: block;
-  width: 5px;
-  height: 40px;
-  border-radius: 3px;
-  background:
-    repeating-linear-gradient(180deg, rgba(255,255,255,0.06) 0 1px, transparent 1px 3px),
-    var(--vent-bg);
-  box-shadow:
-    inset 0 2px 5px rgba(0, 0, 0, 0.95),
-    0 1.2px 0 var(--vent-rim);
+.spk-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6.5px;
 }
-.gb-speaker-vents span:first-child,
-.gb-speaker-vents span:last-child {
-  height: 30px;
+
+.spk-row i {
+  display: block;
+  width: 6.2px;
+  height: 6.2px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 42%, var(--vent-bg) 45%, #020203 100%);
+  box-shadow:
+    inset 0 1.8px 3px rgba(0, 0, 0, 0.96),
+    0 1px 0 var(--vent-rim);
 }
 
 /* Compact Short Viewport Refinement (e.g. 375x667 iPhone SE) */
 @media (max-height: 700px) {
   .handheld { gap: 6px; padding: 8px 12px 8px 12px; }
-  .gb-screen-housing { height: clamp(202px, 32dvh, 224px); }
-  .gb-lens { padding: 6px 8px 7px 6px; gap: 4px; }
-  .lcd-screen { padding: 5px 8px 5px 8px; }
-  .lcd-pixel-art { width: 38px; height: 38px; flex-basis: 38px; }
+  .gb-screen-housing { height: clamp(196px, 31.5dvh, 218px); }
+  .gb-lens { padding: 5px; border-radius: 16px; }
+  .lcd-screen { padding: 6px 8px 5px 8px; border-radius: 11px; }
+  .lcd-pixel-art { width: 42px; height: 42px; flex-basis: 42px; }
   .lcd-scope { height: 28px; }
   .gb-wheel-pocket { height: 28px; padding: 3px 4px; }
   .odometer { height: 28px; padding: 3px 4px; }
   .odo-drum { height: 18px; }
   .odo-digit { height: 18px; line-height: 18px; font-size: 11px; }
-  .gb-primary-deck { padding: 8px 8px 4px 8px; }
-  .dpad { width: 96px; height: 96px; }
-  .ab-zone { gap: 20px; }
-  .gb-round-btn { width: 42px; height: 42px; }
-  .ab-b-col { transform: translateY(11px); }
-  .ab-a-col { transform: translateY(-11px); }
-  .gb-bottom-deck { min-height: 50px; }
-  .pill-pair { gap: 14px; padding-bottom: 6px; padding-right: 36px; }
-  .gb-speaker-vents span { height: 30px; width: 4.5px; }
-  .gb-speaker-vents span:first-child,
-  .gb-speaker-vents span:last-child { height: 22px; }
+  .gb-primary-deck { padding: 10px 6px 2px 6px; }
+  .dpad { width: 106px; height: 106px; }
+  .ab-zone { gap: 18px; }
+  .gb-round-btn { width: 48px; height: 48px; }
+  .ab-b-col { transform: translateY(12px); }
+  .ab-a-col { transform: translateY(-12px); }
+  .gb-bottom-deck { padding-top: 8px; min-height: 62px; }
+  .pill-pair { gap: 16px; }
+  .gb-pill { width: 46px; height: 13px; }
+  .speaker-grille-round { width: 58px; height: 58px; gap: 5px; }
+  .spk-row { gap: 5px; }
+  .spk-row i { width: 5px; height: 5px; }
 }
