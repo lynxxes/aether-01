@@ -2,7 +2,7 @@
 // AETHER-01 // OFFLINE-FIRST SERVICE WORKER
 // ============================================================================
 
-const CACHE_NAME = 'aether-01-cache-v13';
+const CACHE_NAME = 'aether-01-cache-v14';
 const ASSETS = [
   './',
   './index.html',

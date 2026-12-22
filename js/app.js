@@ -6,6 +6,7 @@
 import {
   CHASSIS_THEMES,
   LCD_THEMES,
+  CURATED_THEMES,
   REALM_BANKS,
   TIMER_STEPS,
   STATIONS
@@ -66,9 +67,9 @@ let state = loadState();
 
 // In-LCD Game Boy OS navigation state (100% D-Pad + A/B driven)
 let uiMode = 'live'; // 'live' | 'sys-main' | 'sys-fav'
-let sysCursor = 0;   // 0..7 in sys-main
+let sysCursor = 0;   // 0..8 in sys-main
 let favCursor = 0;   // 0..favorites.length-1 in sys-fav
-const SYS_MAIN_COUNT = 8;
+const SYS_MAIN_COUNT = 9;
 
 // Sleep timer runtime state
 let timerStepIdx = 0;
@@ -270,6 +271,21 @@ function applyHardwareThemes() {
   drawPixelArt();
 }
 
+function getCuratedThemeIndex() {
+  return CURATED_THEMES.findIndex((t) => t.chassis === state.chassis && t.lcd === state.lcd);
+}
+
+function cycleCuratedTheme(dir) {
+  const curIdx = getCuratedThemeIndex();
+  const baseIdx = curIdx >= 0 ? curIdx : (dir > 0 ? -1 : 0);
+  const next = CURATED_THEMES[(baseIdx + dir + CURATED_THEMES.length) % CURATED_THEMES.length];
+  state.chassis = next.chassis;
+  state.lcd = next.lcd;
+  applyHardwareThemes();
+  saveState();
+  showSysToast(`THEME: ${next.name} — ${next.sub.toUpperCase()}`);
+}
+
 function cycleChassis(dir) {
   const idx = CHASSIS_THEMES.findIndex((t) => t.id === state.chassis);
   const next = CHASSIS_THEMES[(idx + dir + CHASSIS_THEMES.length) % CHASSIS_THEMES.length];
@@ -467,14 +483,21 @@ function setUiMode(mode) {
 }
 
 function renderSysMainMenu() {
+  const thIdx = getCuratedThemeIndex();
   const chIdx = CHASSIS_THEMES.findIndex((t) => t.id === state.chassis);
   const lcIdx = LCD_THEMES.findIndex((t) => t.id === state.lcd);
+  const th = thIdx >= 0 ? CURATED_THEMES[thIdx] : null;
   const ch = CHASSIS_THEMES[chIdx] || CHASSIS_THEMES[0];
   const lc = LCD_THEMES[lcIdx] || LCD_THEMES[0];
   const wStep = WARMTH_STEPS.find((w) => w.offset === state.warmthOffset) || WARMTH_STEPS[2];
   const totalCombos = CHASSIS_THEMES.length * LCD_THEMES.length;
 
+  const themeVal = th
+    ? `◄ ${th.name} ${String(thIdx + 1).padStart(2, '0')}/${CURATED_THEMES.length} ►`
+    : `◄ CUSTOM MIX ►`;
+
   const rows = [
+    { label: 'THEME',      val: themeVal },
     { label: 'CHASSIS',    val: `◄ ${ch.name} ${String(chIdx + 1).padStart(2, '0')}/${CHASSIS_THEMES.length} ►` },
     { label: 'LCD SCREEN', val: `◄ ${lc.name} ${String(lcIdx + 1).padStart(2, '0')}/${LCD_THEMES.length} ►` },
     { label: 'TONE LPF',   val: `◄ ${wStep.label} ►` },
@@ -485,11 +508,17 @@ function renderSysMainMenu() {
     { label: 'RESET ALL',  val: '[ DEFAULTS · A ]' }
   ];
 
+  // Clean 8-row sliding window so all 9 SYS rows stay crisp with zero overflow on compact screens
+  const maxVis = 8;
+  const start = Math.max(0, Math.min(sysCursor - (maxVis - 1), rows.length - maxVis));
+  const visible = rows.slice(start, start + maxVis);
+
   dom.sysMainMenu.innerHTML = '';
-  rows.forEach((r, idx) => {
+  visible.forEach((r, offset) => {
+    const actualIdx = start + offset;
     const el = document.createElement('div');
-    el.className = `os-row${idx === sysCursor ? ' selected' : ''}`;
-    el.innerHTML = `<span class="os-row-left"><span>${idx === sysCursor ? '▸' : ' '}</span><span>${r.label}</span></span><span class="os-row-val">${r.val}</span>`;
+    el.className = `os-row${actualIdx === sysCursor ? ' selected' : ''}`;
+    el.innerHTML = `<span class="os-row-left"><span>${actualIdx === sysCursor ? '▸' : ' '}</span><span>${r.label}</span></span><span class="os-row-val">${r.val}</span>`;
     dom.sysMainMenu.appendChild(el);
   });
 }
@@ -515,38 +544,40 @@ function renderSysFavMenu() {
     if (!stn) return;
     const el = document.createElement('div');
     el.className = `os-row${actualIdx === favCursor ? ' selected' : ''}`;
-    const tag = stn.music ? (stn.music.style === 'chiptune' ? '8-BIT' : stn.music.style.toUpperCase()) : 'AMB';
+    const bitTag = `${stn.bit || 16}B`;
+    const tag = stn.music ? `${bitTag} ${stn.music.style.replace(/^gb-/, '').toUpperCase()}` : `${bitTag} FX`;
     el.innerHTML = `<span class="os-row-left"><span>${actualIdx === favCursor ? '▸' : ' '}</span><span>★ ${stn.code} ${stn.name}</span></span><span class="os-row-val">${tag}</span>`;
     dom.sysFavMenu.appendChild(el);
   });
 }
 
 function handleSysAdjust(dir) {
-  if (sysCursor === 0) { cycleChassis(dir); }
-  else if (sysCursor === 1) { cycleLcd(dir); }
-  else if (sysCursor === 2) {
+  if (sysCursor === 0) { cycleCuratedTheme(dir); }
+  else if (sysCursor === 1) { cycleChassis(dir); }
+  else if (sysCursor === 2) { cycleLcd(dir); }
+  else if (sysCursor === 3) {
     const i = WARMTH_STEPS.findIndex((w) => w.offset === state.warmthOffset);
     const next = WARMTH_STEPS[(i + dir + WARMTH_STEPS.length) % WARMTH_STEPS.length];
     state.warmthOffset = next.offset;
     audio.setWarmthOffset(state.warmthOffset);
     saveState();
     showSysToast(`TONE WARMTH: ${next.label}`);
-  } else if (sysCursor === 3) {
+  } else if (sysCursor === 4) {
     state.quality = state.quality === 'studio' ? 'eco' : 'studio';
     audio.setQuality(state.quality);
     saveState();
     showSysToast(`DSP MODE: ${state.quality.toUpperCase()}`);
-  } else if (sysCursor === 4) {
+  } else if (sysCursor === 5) {
     state.uiClicks = !state.uiClicks;
     audio.uiClicksEnabled = state.uiClicks;
     saveState();
     showSysToast(`MECHANICAL CLICKS: ${state.uiClicks ? 'ON' : 'OFF'}`);
-  } else if (sysCursor === 5) {
-    shuffleCombo();
   } else if (sysCursor === 6) {
+    shuffleCombo();
+  } else if (sysCursor === 7) {
     setUiMode('sys-fav');
     return;
-  } else if (sysCursor === 7) {
+  } else if (sysCursor === 8) {
     state = createDefaultState();
     audio.uiClicksEnabled = state.uiClicks;
     audio.setQuality(state.quality);

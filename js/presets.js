@@ -38,6 +38,25 @@ export const LCD_THEMES = [
   { id: 'midnight-oled',  name: 'MIDNIGHT OLED', sub: 'Pitch-Black Crisp Ivory',  swatch: '#0a0c10', fg: '#e8edf5' }
 ];
 
+// 15 Curated Hardware Editions (each pairs a console shell with its matching LCD screen)
+export const CURATED_THEMES = [
+  { id: 'onyx-olive',    name: 'ONYX OLIVE',    chassis: 'pocket-black',    lcd: 'dmg-olive',      sub: 'Matte Black + 1989 Olive Matrix' },
+  { id: 'playdate',      name: 'PLAYDATE',      chassis: 'playdate-yellow', lcd: 'playdate-crisp', sub: 'Sunburst Yellow + 1-Bit Reflective' },
+  { id: 'dmg-1989',      name: 'DMG 1989',      chassis: 'dmg-gray',        lcd: 'pocket-silver',  sub: 'Classic Warm Gray + Silver FSTN' },
+  { id: 'atomic-neon',   name: 'ATOMIC NEON',   chassis: 'atomic-purple',   lcd: 'cyber-violet',   sub: 'Translucent Violet + UV Backlit' },
+  { id: 'glacier-ice',   name: 'GLACIER ICE',   chassis: 'glacier-clear',   lcd: 'dmg-bivert',     sub: 'Translucent Ice + Bivert Blue' },
+  { id: 'jungle-vfd',    name: 'JUNGLE VFD',    chassis: 'jungle-clear',    lcd: 'vfd-emerald',    sub: 'Translucent Emerald + Phosphor P1' },
+  { id: 'sakura-coral',  name: 'SAKURA CORAL',  chassis: 'coral-peach',     lcd: 'sakura-pink',    sub: 'Pastel Coral + Sakura Rose Matrix' },
+  { id: 'matcha-light',  name: 'MATCHA LIGHT',  chassis: 'mint-matcha',     lcd: 'gb-light',       sub: 'Pastel Mint + EL Mint Backlight' },
+  { id: 'indigo-sp',     name: 'INDIGO SP',     chassis: 'indigo-gba',      lcd: 'gba-frontlit',   sub: 'Royal Violet GBA + Cool Frontlit' },
+  { id: 'teal-gear',     name: 'TEAL GEAR',     chassis: 'teal-gbc',        lcd: 'game-gear',      sub: 'Turquoise GBC + Backlit Teal' },
+  { id: 'berry-virtual', name: 'BERRY RED',     chassis: 'berry-red',       lcd: 'virtual-red',    sub: 'Raspberry Shell + Crimson LED' },
+  { id: 'spice-amber',   name: 'SPICE AMBER',   chassis: 'spice-orange',    lcd: 'ips-amber',      sub: 'Tangerine ABS + Warm Amber IPS' },
+  { id: 'kiwi-sunset',   name: 'KIWI SUNSET',   chassis: 'kiwi-lime',       lcd: 'sunset-gb',      sub: 'Electric Lime + SGB Ochre Sunset' },
+  { id: 'famicom-20th',  name: 'FAMICOM 20TH',  chassis: 'famicom-gold',    lcd: 'paper-mono',     sub: 'Burgundy Gold + Daylight Paper' },
+  { id: 'platinum-oled', name: 'PLATINUM OLED', chassis: 'platinum-sp',     lcd: 'midnight-oled',  sub: 'Metallic Silver + Midnight OLED' }
+];
+
 export const REALM_BANKS = [
   { id: 'watch',     label: 'WATCH & HEARTH',  short: 'WATCH',  range: 'STN 001–009', start: 0,  end: 8 },
   { id: 'city',      label: 'CITY & LO-FI',    short: 'CITY',   range: 'STN 010–018', start: 9,  end: 17 },
