@@ -1,5 +1,6 @@
 // ============================================================================
-// AETHER-01 // GAME BOY × AA-2400 × FOLIO-01 LIVE 50-STATION RADIO CONTROLLER
+// AETHER-01 // GAME BOY × FOLIO-01 NON-TOUCH LIVE 50-STATION CONTROLLER
+// 100% of on-screen navigation is driven by physical D-Pad, A/B, Roller & Pills
 // ============================================================================
 
 import {
@@ -15,8 +16,7 @@ import {
   formatHz
 } from './audio-engine.js';
 
-const STORAGE_KEY = 'aether01_radio50_v3';
-const ODO_DIGIT_PX = 16;
+const STORAGE_KEY = 'aether01_gb50_v4';
 const WARMTH_STEPS = [
   { offset: -20, label: 'DARK (-20)' },
   { offset: -10, label: 'WARM (-10)' },
@@ -24,6 +24,178 @@ const WARMTH_STEPS = [
   { offset: 10,  label: 'CRISP (+10)' },
   { offset: 20,  label: 'OPEN (+20)' }
 ];
+
+// Crisp 11x11 1-bit Game Boy Pixel Art Realm Icons (2 frames each for subtle life)
+const PIXEL_ART = {
+  watch: [
+    [
+      '....1.1....',
+      '.....1.....',
+      '....111....',
+      '...11111...',
+      '..1.1.1.1..',
+      '..1111111..',
+      '...11111...',
+      '...11011...',
+      '...11011...',
+      '..1111111..',
+      '.111111111.'
+    ],
+    [
+      '.....1.....',
+      '....111....',
+      '.....1.....',
+      '...11111...',
+      '..1.1.1.1..',
+      '..1111111..',
+      '...11111...',
+      '...11011...',
+      '...11011...',
+      '..1111111..',
+      '.111111111.'
+    ]
+  ],
+  city: [
+    [
+      '......11...',
+      '......11...',
+      '..111.111..',
+      '..101.101..',
+      '..111.1111.',
+      '.1111.1011.',
+      '.101111101.',
+      '.111011111.',
+      '.101110101.',
+      '.111111111.',
+      '11111111111'
+    ],
+    [
+      '......11...',
+      '......11...',
+      '..111.111..',
+      '..111.101..',
+      '..101.1111.',
+      '.1111.1111.',
+      '.101111001.',
+      '.111011111.',
+      '.111110111.',
+      '.111111111.',
+      '11111111111'
+    ]
+  ],
+  gamer: [
+    [
+      '..1.....1..',
+      '...1...1...',
+      '..1111111..',
+      '.110111011.',
+      '11111111111',
+      '1.1111111.1',
+      '1.1.....1.1',
+      '...11.11...',
+      '...........',
+      '..1111111..',
+      '.1.......1.'
+    ],
+    [
+      '..1.....1..',
+      '1..1...1..1',
+      '1.1111111.1',
+      '11101110111',
+      '.111111111.',
+      '..1111111..',
+      '..1.....1..',
+      '.1.......1.',
+      '...........',
+      '..1111111..',
+      '.1.......1.'
+    ]
+  ],
+  study: [
+    [
+      '.....1.....',
+      '....111....',
+      '.....1.....',
+      '.1111.1111.',
+      '11001.10011',
+      '11011.11011',
+      '11001.10011',
+      '11111.11111',
+      '11111111111',
+      '.111111111.',
+      '...........'
+    ],
+    [
+      '....1......',
+      '....111....',
+      '.....1.....',
+      '.1111.1111.',
+      '11001.10011',
+      '11011.11011',
+      '11001.10011',
+      '11111.11111',
+      '11111111111',
+      '.111111111.',
+      '...........'
+    ]
+  ],
+  sanctuary: [
+    [
+      '.....1.....',
+      '...11111...',
+      '.....1.....',
+      '....111....',
+      '...11011...',
+      '..1100011..',
+      '..1100011..',
+      '..1100011..',
+      '..1100011..',
+      '.111111111.',
+      '11111111111'
+    ],
+    [
+      '.....1.....',
+      '...11111...',
+      '.....1.....',
+      '..1.111.1..',
+      '...11011...',
+      '..1100011..',
+      '..1100011..',
+      '..1100011..',
+      '..1100011..',
+      '.111111111.',
+      '11111111111'
+    ]
+  ],
+  wild: [
+    [
+      '.....1.....',
+      '....111....',
+      '...11111...',
+      '....111....',
+      '...11111...',
+      '..1111111..',
+      '.111111111.',
+      '.....1.....',
+      '1.11...11.1',
+      '.1..111..1.',
+      '11111111111'
+    ],
+    [
+      '.....1.....',
+      '....111....',
+      '...11111...',
+      '....111....',
+      '...11111...',
+      '..1111111..',
+      '.111111111.',
+      '.....1.....',
+      '.11...11.1.',
+      '1..111..1.1',
+      '11111111111'
+    ]
+  ]
+};
 
 const audio = new AetherStationEngine();
 
@@ -34,11 +206,11 @@ function createDefaultState() {
   return {
     chassis: 'obsidian',
     lcd: 'sage-lcd',
-    stationIndex: 0, // 0..49 (STN 001..050)
+    stationIndex: 0,
     warmthOffset: 0,
     quality: 'studio',
     uiClicks: true,
-    favorites: [1, 2, 10, 19] // Pre-seeded iconic realms: Keeping Watch, By The Hearth, City Lo-Fi, City 8-Bit
+    favorites: [1, 2, 10, 19]
   };
 }
 
@@ -62,19 +234,31 @@ function loadState() {
 }
 
 let state = loadState();
-let sysOpen = false;
+
+// In-LCD Game Boy OS navigation state (100% D-Pad + A/B driven)
+let uiMode = 'live'; // 'live' | 'sys-main' | 'sys-fav'
+let sysCursor = 0;   // 0..7 in sys-main
+let favCursor = 0;   // 0..favorites.length-1 in sys-fav
+const SYS_MAIN_COUNT = 8;
+
+// Sleep timer runtime state
 let timerStepIdx = 0;
 let timerRemainingSec = 0;
 let timerInterval = null;
+let animFrameToggle = 0;
 
 function saveState() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch (_) {}
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
 }
 
 function currentStation() {
   return STATIONS[state.stationIndex] || STATIONS[0];
+}
+
+function currentBankIndex() {
+  const stn = currentStation();
+  const idx = REALM_BANKS.findIndex((b) => b.id === stn.bank);
+  return idx >= 0 ? idx : 0;
 }
 
 // ============================================================================
@@ -85,76 +269,63 @@ const $ = (id) => document.getElementById(id);
 const dom = {
   html: document.documentElement,
   metaTheme: $('meta-theme-color'),
+
+  // Power Slide Switch & Bezel LED
+  btnPlay: $('btn-play'),
+  swLblOff: $('sw-lbl-off'),
+  swLblOn: $('sw-lbl-on'),
   ledPwr: $('led-pwr'),
   sigBars: $('sig-bars'),
 
-  // LCD Live View
+  // Non-Touch LCD Views
   lcdViewLive: $('lcd-view-live'),
   lcdViewSys: $('lcd-view-sys'),
   lcdStnNum: $('lcd-stn-num'),
+  lcdRealmName: $('lcd-realm-name'),
+  lcdLivePill: $('lcd-live-pill'),
   lcdPatch: $('lcd-patch'),
   lcdFavStar: $('lcd-fav-star'),
-  lcdLivePill: $('lcd-live-pill'),
   lcdScene: $('lcd-scene'),
+  lcdPixelArt: $('lcd-pixel-art'),
   lcdScope: $('lcd-scope'),
   lcdStyleBadge: $('lcd-style-badge'),
   lcdSleep: $('lcd-sleep'),
   lcdTunerCursor: $('lcd-tuner-cursor'),
   lcdSyncStatus: $('lcd-sync-status'),
   lcdComboMini: $('lcd-combo-mini'),
-  lcdBankSpans: Array.from(document.querySelectorAll('[data-lcd-bank]')),
 
-  // In-LCD SYS OS
-  btnSys: $('btn-sys'),
-  btnSysClose: $('btn-sys-close'),
-  sysTabs: Array.from(document.querySelectorAll('[data-sys-tab]')),
-  sysPanes: {
-    chassis: $('sys-pane-chassis'),
-    screen: $('sys-pane-screen'),
-    audio: $('sys-pane-audio'),
-    fav: $('sys-pane-fav')
-  },
-  chassisGrid: $('chassis-grid'),
-  lcdGrid: $('lcd-grid'),
-  rowWarmth: $('row-warmth'),
-  valWarmth: $('val-warmth'),
-  rowDspQuality: $('row-dsp-quality'),
-  valDspQuality: $('val-dsp-quality'),
-  rowUiClicks: $('row-ui-clicks'),
-  valUiClicks: $('val-ui-clicks'),
-  rowResetAll: $('row-reset-all'),
-  sysFavList: $('sys-fav-list'),
+  // In-LCD Game Boy SYS OS
+  sysHeaderTitle: $('sys-header-title'),
+  sysMainMenu: $('sys-main-menu'),
+  sysFavMenu: $('sys-fav-menu'),
   sysToast: $('sys-toast'),
+  sysHintBar: $('sys-hint-bar'),
 
-  // Zone 3: 6 Realm Bank Pads + Vertical Scan Roller
-  realmPads: Array.from(document.querySelectorAll('.realm-pad')),
-  scanRoller: $('scan-roller'),
-  scanNeedle: $('scan-needle'),
-  scanCurNum: $('scan-cur-num'),
+  // FOLIO-01 Horizontal 6-Bank Roller & Odometer
+  bankRoller: $('bank-roller'),
+  bankRollerMarker: $('bank-roller-marker'),
+  bankRollerLabels: Array.from(document.querySelectorAll('#bank-roller-labels span')),
+  rollerBankLabel: $('roller-bank-label'),
+  odometer: $('timer-odometer'),
+  odoColon: $('odo-colon'),
+  odoCaption: $('odo-caption'),
+  odoDrums: [$('odo-d1'), $('odo-d2'), $('odo-d3'), $('odo-d4')],
 
-  // Zone 4: Game Boy D-Pad + Rotary Tuner + B/A Buttons
+  // Oversized Game Boy D-Pad, B/A & Angled SELECT/START
   btnDpadUp: $('btn-dpad-up'),
   btnDpadDown: $('btn-dpad-down'),
   btnDpadLeft: $('btn-dpad-left'),
   btnDpadRight: $('btn-dpad-right'),
-  dial: $('station-dial'),
-  dialCap: $('dial-cap'),
-  btnDialOk: $('btn-dial-ok'),
-  dialOkLabel: $('dial-ok-label'),
   btnGbB: $('btn-gb-b'),
   btnGbA: $('btn-gb-a'),
-
-  // Zone 5: Transport & Odometer
-  btnPlay: $('btn-play'),
-  playIcon: $('play-icon'),
-  playLabel: $('play-label'),
-  btnTimer: $('btn-timer'),
-  odometer: $('timer-odometer'),
-  odoDrums: [$('odo-m1'), $('odo-m2'), $('odo-s1'), $('odo-s2')]
+  lblGbB: $('lbl-gb-b'),
+  lblGbA: $('lbl-gb-a'),
+  btnSys: $('btn-sys'),
+  btnTimer: $('btn-timer')
 };
 
 // ============================================================================
-// MECHANICAL ROLLING ODOMETER
+// MECHANICAL 4-DIGIT DRUM ODOMETER (SLEEP TIMER OR LIVE STATION COUNTER)
 // ============================================================================
 function initOdometer() {
   for (const drum of dom.odoDrums) {
@@ -167,26 +338,44 @@ function initOdometer() {
       strip.appendChild(cell);
     }
   }
-  renderOdometer(0);
+  renderOdometer();
 }
 
-function renderOdometer(totalSec) {
-  const clamped = Math.max(0, Math.min(5999, Math.floor(totalSec)));
-  const mins = Math.floor(clamped / 60);
-  const secs = clamped % 60;
-  [Math.floor(mins / 10), mins % 10, Math.floor(secs / 10), secs % 10].forEach((d, idx) => {
-    dom.odoDrums[idx].querySelector('.odo-strip').style.transform = `translateY(-${d * ODO_DIGIT_PX}px)`;
-  });
+function getOdoDigitHeight() {
+  const first = dom.odoDrums[0]?.querySelector('.odo-digit');
+  return first ? first.getBoundingClientRect().height || 20 : 20;
+}
 
-  if (clamped > 0) {
-    const mm = String(mins).padStart(2, '0');
-    const ss = String(secs).padStart(2, '0');
-    dom.lcdSleep.textContent = clamped <= 60 && audio.isPlaying ? `FADE ${mm}:${ss}` : `SLP ${mm}:${ss}`;
+function renderOdometer() {
+  const h = getOdoDigitHeight();
+  let digits = [0, 0, 0, 1];
+
+  if (timerRemainingSec > 0) {
+    const cl = Math.max(0, Math.min(5999, Math.floor(timerRemainingSec)));
+    const m = Math.floor(cl / 60);
+    const s = cl % 60;
+    digits = [Math.floor(m / 10), m % 10, Math.floor(s / 10), s % 10];
+    const mm = String(m).padStart(2, '0');
+    const ss = String(s).padStart(2, '0');
+    dom.lcdSleep.textContent = cl <= 60 && audio.isPlaying ? `FADE ${mm}:${ss}` : `SLP ${mm}:${ss}`;
+    dom.odoColon.classList.remove('dim');
     dom.odometer.classList.toggle('running', audio.isPlaying);
+    dom.odoCaption.textContent = 'SLEEP TIMER';
+    dom.btnTimer.classList.add('active');
   } else {
+    // When Sleep Timer is OFF, display live Station # (0001..0050) like FOLIO-01!
+    const num = currentStation().num;
+    digits = [0, 0, Math.floor(num / 10), num % 10];
     dom.lcdSleep.textContent = 'SLP: OFF';
+    dom.odoColon.classList.add('dim');
     dom.odometer.classList.remove('running');
+    dom.odoCaption.textContent = 'STN // SLEEP';
+    dom.btnTimer.classList.remove('active');
   }
+
+  digits.forEach((d, idx) => {
+    dom.odoDrums[idx].querySelector('.odo-strip').style.transform = `translateY(-${d * h}px)`;
+  });
 }
 
 function cycleSleepTimer() {
@@ -195,7 +384,7 @@ function cycleSleepTimer() {
   timerRemainingSec = TIMER_STEPS[timerStepIdx] * 60;
   if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
   audio.setSleepFadeRatio(1.0);
-  renderOdometer(timerRemainingSec);
+  renderOdometer();
   if (timerRemainingSec > 0) {
     timerInterval = setInterval(tickSleepTimer, 1000);
   }
@@ -206,7 +395,7 @@ function tickSleepTimer() {
   if (timerRemainingSec <= 0) return;
   timerRemainingSec -= 1;
   if (timerRemainingSec <= 60) audio.setSleepFadeRatio(timerRemainingSec / 60);
-  renderOdometer(timerRemainingSec);
+  renderOdometer();
   if (timerRemainingSec <= 0) {
     clearInterval(timerInterval);
     timerInterval = null;
@@ -214,78 +403,54 @@ function tickSleepTimer() {
     audio.pause();
     syncTransportUI();
     dom.lcdSleep.textContent = 'SLP: DONE';
-    setTimeout(() => { if (timerRemainingSec === 0) dom.lcdSleep.textContent = 'SLP: OFF'; }, 3500);
+    setTimeout(() => { if (timerRemainingSec === 0) renderOdometer(); }, 3000);
   }
 }
 
 // ============================================================================
-// 12 CHASSIS × 12 LCD THEMES (144 HARDWARE COMBOS)
+// 12 CHASSIS × 12 LCD SCREEN THEMES (144 HARDWARE COMBOS)
 // ============================================================================
 function applyHardwareThemes() {
-  const chMeta = CHASSIS_THEMES.find((t) => t.id === state.chassis) || CHASSIS_THEMES[0];
-  const lcdMeta = LCD_THEMES.find((t) => t.id === state.lcd) || LCD_THEMES[0];
-  dom.html.setAttribute('data-chassis', chMeta.id);
-  dom.html.setAttribute('data-lcd', lcdMeta.id);
-  dom.metaTheme.setAttribute('content', chMeta.metaColor);
-  dom.lcdComboMini.textContent = `${chMeta.name} · ${lcdMeta.name}`;
-
-  dom.chassisGrid.querySelectorAll('.lcd-swatch-btn').forEach((b) => {
-    b.classList.toggle('active', b.dataset.chassisId === chMeta.id);
-  });
-  dom.lcdGrid.querySelectorAll('.lcd-swatch-btn').forEach((b) => {
-    b.classList.toggle('active', b.dataset.lcdId === lcdMeta.id);
-  });
+  const ch = CHASSIS_THEMES.find((t) => t.id === state.chassis) || CHASSIS_THEMES[0];
+  const lc = LCD_THEMES.find((t) => t.id === state.lcd) || LCD_THEMES[0];
+  dom.html.setAttribute('data-chassis', ch.id);
+  dom.html.setAttribute('data-lcd', lc.id);
+  dom.metaTheme.setAttribute('content', ch.metaColor);
+  dom.lcdComboMini.textContent = `${ch.name} · ${lc.name}`;
+  drawPixelArt();
 }
 
-function buildThemeGrids() {
-  dom.chassisGrid.innerHTML = '';
-  CHASSIS_THEMES.forEach((t) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'lcd-swatch-btn';
-    btn.dataset.chassisId = t.id;
-    btn.title = `${t.name} — ${t.sub}`;
-    btn.innerHTML = `<span class="swatch-chip" style="background:${t.swatch}"></span><span>${t.name}</span>`;
-    btn.addEventListener('click', () => {
-      audio.playUiClick('click');
-      state.chassis = t.id;
-      applyHardwareThemes();
-      saveState();
-      showToast(`CHASSIS: ${t.name}`);
-    });
-    dom.chassisGrid.appendChild(btn);
-  });
-
-  dom.lcdGrid.innerHTML = '';
-  LCD_THEMES.forEach((t) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'lcd-swatch-btn';
-    btn.dataset.lcdId = t.id;
-    btn.title = `${t.name} — ${t.sub}`;
-    btn.innerHTML = `<span class="swatch-chip" style="background:${t.swatch};box-shadow:inset 0 0 0 2px ${t.fg}"></span><span>${t.name}</span>`;
-    btn.addEventListener('click', () => {
-      audio.playUiClick('click');
-      state.lcd = t.id;
-      applyHardwareThemes();
-      saveState();
-      showToast(`SCREEN: ${t.name}`);
-    });
-    dom.lcdGrid.appendChild(btn);
-  });
-}
-
-function shuffleHardwareCombo() {
-  audio.playUiClick('ratchet');
-  state.chassis = CHASSIS_THEMES[Math.floor(Math.random() * CHASSIS_THEMES.length)].id;
-  state.lcd = LCD_THEMES[Math.floor(Math.random() * LCD_THEMES.length)].id;
+function cycleChassis(dir) {
+  const idx = CHASSIS_THEMES.findIndex((t) => t.id === state.chassis);
+  const next = CHASSIS_THEMES[(idx + dir + CHASSIS_THEMES.length) % CHASSIS_THEMES.length];
+  state.chassis = next.id;
   applyHardwareThemes();
   saveState();
-  showToast(`COMBO: ${state.chassis.toUpperCase()} + ${state.lcd.toUpperCase()}`);
+  showSysToast(`CHASSIS: ${next.name} — ${next.sub.toUpperCase()}`);
+}
+
+function cycleLcd(dir) {
+  const idx = LCD_THEMES.findIndex((t) => t.id === state.lcd);
+  const next = LCD_THEMES[(idx + dir + LCD_THEMES.length) % LCD_THEMES.length];
+  state.lcd = next.id;
+  applyHardwareThemes();
+  saveState();
+  showSysToast(`LCD: ${next.name} — ${next.sub.toUpperCase()}`);
+}
+
+function shuffleCombo() {
+  audio.playUiClick('ratchet');
+  const ch = CHASSIS_THEMES[Math.floor(Math.random() * CHASSIS_THEMES.length)];
+  const lc = LCD_THEMES[Math.floor(Math.random() * LCD_THEMES.length)];
+  state.chassis = ch.id;
+  state.lcd = lc.id;
+  applyHardwareThemes();
+  saveState();
+  showSysToast(`COMBO: ${ch.name} + ${lc.name}`);
 }
 
 // ============================================================================
-// STATION TUNING & UI RENDERING
+// STATION TUNING & HORIZONTAL 6-BANK ROLLER
 // ============================================================================
 function tuneToIndex(idx, playSound = true) {
   const len = STATIONS.length;
@@ -297,23 +462,30 @@ function tuneToIndex(idx, playSound = true) {
   if (playSound && changed) audio.playUiClick('ratchet');
   audio.tuneStation(stn);
   renderStationUI();
+  renderOdometer();
   saveState();
   updateMediaSession();
 }
 
+function jumpToBank(bankIdx, playSound = true) {
+  const clamped = ((bankIdx % REALM_BANKS.length) + REALM_BANKS.length) % REALM_BANKS.length;
+  const bank = REALM_BANKS[clamped];
+  if (playSound) audio.playUiClick('ratchet');
+  tuneToIndex(bank.start, false);
+}
+
 function renderStationUI() {
   const stn = currentStation();
-  const norm = state.stationIndex / (STATIONS.length - 1); // 0..1
+  const bankIdx = currentBankIndex();
+  const bank = REALM_BANKS[bankIdx];
+  const norm = state.stationIndex / (STATIONS.length - 1);
 
-  dom.lcdStnNum.textContent = `STN ${stn.code}`;
+  dom.lcdStnNum.textContent = `STN ${stn.code}/050`;
+  dom.lcdRealmName.textContent = bank.label;
   dom.lcdPatch.textContent = stn.name;
   dom.lcdScene.textContent = stn.scene;
+  dom.lcdFavStar.hidden = !state.favorites.includes(stn.num);
 
-  const isFav = state.favorites.includes(stn.num);
-  dom.lcdFavStar.hidden = !isFav;
-  dom.dialOkLabel.textContent = isFav ? '★' : 'OK';
-
-  // Music / Ambience style badge
   if (stn.music) {
     const styleLabel = stn.music.style === 'chiptune' ? '8-BIT' : stn.music.style.toUpperCase();
     const modeLabel = stn.music.mode === 'min' ? 'MIN' : 'MAJ';
@@ -325,28 +497,17 @@ function renderStationUI() {
     dom.lcdStyleBadge.textContent = 'PURE AMBIENCE';
   }
 
-  // 50-Station LCD Tuner Scale Cursor
+  // 50-station LCD frequency bar
   dom.lcdTunerCursor.style.left = `${norm * 100}%`;
 
-  // Vertical SCAN/TUNE Roller Needle & Readout
-  dom.scanRoller.setAttribute('aria-valuenow', String(stn.num));
-  dom.scanNeedle.style.top = `${4 + norm * 92}%`;
-  dom.scanCurNum.textContent = stn.code;
+  // Horizontal 6-bank FOLIO-01 roller detent position (centers of 6 equal slots)
+  const detentPct = ((bankIdx + 0.5) / REALM_BANKS.length) * 100;
+  dom.bankRoller.setAttribute('aria-valuenow', String(bankIdx));
+  dom.bankRollerMarker.style.left = `${detentPct}%`;
+  dom.bankRollerLabels.forEach((sp, i) => sp.classList.toggle('active', i === bankIdx));
+  dom.rollerBankLabel.textContent = `${bank.range.replace('STN ', '')} ${bank.short}`;
 
-  // Central Rotary Dial Angle (-135deg..+135deg across 50 stations)
-  dom.dial.setAttribute('aria-valuenow', String(stn.num));
-  dom.dialCap.style.transform = `rotate(${-135 + norm * 270}deg)`;
-
-  // 6 Realm Bank Pads + LCD Bank Strip
-  dom.realmPads.forEach((pad) => {
-    const isSel = pad.dataset.bank === stn.bank;
-    pad.classList.toggle('active', isSel);
-    pad.setAttribute('aria-checked', String(isSel));
-  });
-  dom.lcdBankSpans.forEach((sp) => {
-    sp.classList.toggle('active', sp.dataset.lcdBank === stn.bank);
-  });
-
+  drawPixelArt();
   renderSyncTelemetry();
 }
 
@@ -359,311 +520,362 @@ function renderSyncTelemetry() {
 
 function syncTransportUI() {
   const playing = audio.isPlaying;
-  dom.btnPlay.setAttribute('aria-pressed', String(playing));
-  dom.playIcon.textContent = playing ? '❚❚' : '▶';
-  dom.playLabel.textContent = playing ? 'LIVE PAUSE' : 'LIVE PLAY / PAUSE';
-  dom.lcdLivePill.textContent = playing ? '● ON AIR' : '● STANDBY';
+  dom.btnPlay.setAttribute('aria-checked', String(playing));
+  dom.swLblOff.classList.toggle('lit', !playing);
+  dom.swLblOn.classList.toggle('lit', playing);
+  dom.lcdLivePill.textContent = playing ? '● ON AIR' : 'STANDBY';
   dom.ledPwr.classList.toggle('on', playing);
-  dom.ledPwr.classList.toggle('standby', !playing);
   dom.sigBars.classList.toggle('live', playing);
-  dom.odometer.classList.toggle('running', playing && timerRemainingSec > 0);
+  renderOdometer();
   renderSyncTelemetry();
   updateMediaSession();
 }
 
 // ============================================================================
-// IN-LCD SYS OS (CHASSIS / SCREEN / AUDIO / FAVORITES)
+// 1-BIT GAME BOY PIXEL-ART REALM EMBLEM RENDERER
 // ============================================================================
-function showToast(msg) {
-  dom.sysToast.textContent = msg;
-  clearTimeout(showToast._tid);
-  showToast._tid = setTimeout(() => {
-    dom.sysToast.textContent = '12×12 = 144 HARDWARE COMBOS';
-  }, 2400);
-}
+function drawPixelArt() {
+  const canvas = dom.lcdPixelArt;
+  const ctx2d = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx2d.clearRect(0, 0, w, h);
 
-function setSysOpen(open, tabName) {
-  sysOpen = Boolean(open);
-  dom.btnSys.setAttribute('aria-pressed', String(sysOpen));
-  dom.lcdViewLive.hidden = sysOpen;
-  dom.lcdViewSys.hidden = !sysOpen;
-  if (sysOpen) {
-    if (tabName) switchSysTab(tabName);
-    renderSysControls();
+  const st = getComputedStyle(document.documentElement);
+  const fg = st.getPropertyValue('--lcd-fg').trim() || '#1b2214';
+  const bankId = currentStation().bank;
+  const frames = PIXEL_ART[bankId] || PIXEL_ART.watch;
+  const grid = frames[audio.isPlaying ? (animFrameToggle % frames.length) : 0];
+
+  const px = 4;
+  const ox = Math.floor((w - 11 * px) / 2);
+  const oy = Math.floor((h - 11 * px) / 2);
+  ctx2d.fillStyle = fg;
+
+  for (let r = 0; r < grid.length; r++) {
+    const row = grid[r];
+    for (let c = 0; c < row.length; c++) {
+      if (row[c] === '1') {
+        ctx2d.fillRect(ox + c * px, oy + r * px, px - 0.4, px - 0.4);
+      }
+    }
   }
 }
 
-function switchSysTab(tabName) {
-  dom.sysTabs.forEach((btn) => {
-    const isSel = btn.dataset.sysTab === tabName;
-    btn.classList.toggle('active', isSel);
-    btn.setAttribute('aria-selected', String(isSel));
-  });
-  Object.entries(dom.sysPanes).forEach(([k, pane]) => {
-    pane.hidden = k !== tabName;
+// ============================================================================
+// IN-LCD GAME BOY RPG SYS OS (100% D-PAD + A/B NAVIGATED — ZERO TOUCH!)
+// ============================================================================
+function showSysToast(msg) {
+  dom.sysToast.textContent = msg;
+}
+
+function setUiMode(mode) {
+  uiMode = mode;
+  const inSys = mode !== 'live';
+  dom.btnSys.setAttribute('aria-pressed', String(inSys));
+  dom.lcdViewLive.hidden = inSys;
+  dom.lcdViewSys.hidden = !inSys;
+  dom.sysMainMenu.hidden = mode !== 'sys-main';
+  dom.sysFavMenu.hidden = mode !== 'sys-fav';
+
+  // Dynamically update physical B / A button sub-labels for clarity
+  if (mode === 'live') {
+    dom.lblGbB.textContent = 'FAV ★';
+    dom.lblGbA.textContent = 'RAND';
+  } else if (mode === 'sys-main') {
+    dom.lblGbB.textContent = 'EXIT';
+    dom.lblGbA.textContent = 'SET';
+    dom.sysHeaderTitle.textContent = 'SYS // HARDWARE CONFIG';
+    dom.sysHintBar.innerHTML = '<span>▲▼:MOVE</span><span>◄►:CHANGE</span><span>A:SELECT</span><span>B:EXIT</span>';
+    renderSysMainMenu();
+  } else if (mode === 'sys-fav') {
+    dom.lblGbB.textContent = 'BACK';
+    dom.lblGbA.textContent = 'TUNE';
+    dom.sysHeaderTitle.textContent = `FAVORITES (${state.favorites.length})`;
+    dom.sysHintBar.innerHTML = '<span>▲▼:MOVE</span><span>A:TUNE</span><span>B:BACK</span><span>SEL:EXIT</span>';
+    favCursor = Math.min(favCursor, Math.max(0, state.favorites.length - 1));
+    renderSysFavMenu();
+  }
+}
+
+function renderSysMainMenu() {
+  const chIdx = CHASSIS_THEMES.findIndex((t) => t.id === state.chassis);
+  const lcIdx = LCD_THEMES.findIndex((t) => t.id === state.lcd);
+  const ch = CHASSIS_THEMES[chIdx] || CHASSIS_THEMES[0];
+  const lc = LCD_THEMES[lcIdx] || LCD_THEMES[0];
+  const wStep = WARMTH_STEPS.find((w) => w.offset === state.warmthOffset) || WARMTH_STEPS[2];
+
+  const rows = [
+    { label: 'CHASSIS',    val: `◄ ${ch.name} ${String(chIdx + 1).padStart(2, '0')}/12 ►` },
+    { label: 'LCD SCREEN', val: `◄ ${lc.name} ${String(lcIdx + 1).padStart(2, '0')}/12 ►` },
+    { label: 'TONE LPF',   val: `◄ ${wStep.label} ►` },
+    { label: 'DSP MODE',   val: `◄ ${state.quality === 'eco' ? 'ECO DSP' : 'STUDIO 48K'} ►` },
+    { label: 'CLICKS',     val: `◄ ${state.uiClicks ? 'ON' : 'OFF'} ►` },
+    { label: 'SHUFFLE',    val: '[ 144 COMBOS · A ]' },
+    { label: 'FAVORITES',  val: `[ ${state.favorites.length} SAVED · A ▸ ]` },
+    { label: 'RESET ALL',  val: '[ DEFAULTS · A ]' }
+  ];
+
+  dom.sysMainMenu.innerHTML = '';
+  rows.forEach((r, idx) => {
+    const el = document.createElement('div');
+    el.className = `os-row${idx === sysCursor ? ' selected' : ''}`;
+    el.innerHTML = `<span class="os-row-left"><span>${idx === sysCursor ? '▸' : ' '}</span><span>${r.label}</span></span><span class="os-row-val">${r.val}</span>`;
+    dom.sysMainMenu.appendChild(el);
   });
 }
 
-function renderSysControls() {
-  const wStep = WARMTH_STEPS.find((w) => w.offset === state.warmthOffset) || WARMTH_STEPS[2];
-  dom.valWarmth.textContent = wStep.label;
-  dom.valDspQuality.textContent = state.quality === 'eco' ? 'ECO DSP' : 'STUDIO 48K';
-  dom.valUiClicks.textContent = state.uiClicks ? 'ON' : 'OFF';
-
-  dom.sysFavList.innerHTML = '';
+function renderSysFavMenu() {
+  dom.sysFavMenu.innerHTML = '';
   if (!state.favorites.length) {
-    const empty = document.createElement('span');
-    empty.style.fontSize = '8px';
-    empty.style.opacity = '0.7';
-    empty.textContent = 'PRESS DIAL "OK" TO BOOKMARK FAVORITE STATIONS';
-    dom.sysFavList.appendChild(empty);
+    const empty = document.createElement('div');
+    empty.className = 'os-row selected';
+    empty.innerHTML = '<span class="os-row-left">NO FAVORITES — PRESS B IN LIVE MODE</span>';
+    dom.sysFavMenu.appendChild(empty);
     return;
   }
 
-  state.favorites.forEach((stnNum) => {
+  // Sliding window of 7 rows so long favorite lists stay cleanly inside box LCD
+  const maxVis = 7;
+  const start = Math.max(0, Math.min(favCursor - 3, Math.max(0, state.favorites.length - maxVis)));
+  const slice = state.favorites.slice(start, start + maxVis);
+
+  slice.forEach((stnNum, offset) => {
+    const actualIdx = start + offset;
     const stn = STATIONS.find((s) => s.num === stnNum);
     if (!stn) return;
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'lcd-fav-btn';
-    btn.textContent = `★ ${stn.code} ${stn.name}`;
-    btn.addEventListener('click', () => {
-      audio.playUiClick('click');
-      tuneToIndex(stn.num - 1, false);
-      setSysOpen(false);
-    });
-    dom.sysFavList.appendChild(btn);
+    const el = document.createElement('div');
+    el.className = `os-row${actualIdx === favCursor ? ' selected' : ''}`;
+    const tag = stn.music ? (stn.music.style === 'chiptune' ? '8-BIT' : stn.music.style.toUpperCase()) : 'AMB';
+    el.innerHTML = `<span class="os-row-left"><span>${actualIdx === favCursor ? '▸' : ' '}</span><span>★ ${stn.code} ${stn.name}</span></span><span class="os-row-val">${tag}</span>`;
+    dom.sysFavMenu.appendChild(el);
   });
 }
 
-function toggleFavoriteCurrent() {
+function handleSysAdjust(dir) {
   audio.playUiClick('click');
-  const num = currentStation().num;
-  const idx = state.favorites.indexOf(num);
-  if (idx >= 0) {
-    state.favorites.splice(idx, 1);
-    showToast(`REMOVED ★ STN ${currentStation().code}`);
-  } else {
-    state.favorites.push(num);
-    state.favorites.sort((a, b) => a - b);
-    showToast(`SAVED ★ STN ${currentStation().code}`);
-  }
-  renderStationUI();
-  renderSysControls();
-  saveState();
-}
-
-// ============================================================================
-// HARDWARE CONTROL BINDINGS
-// ============================================================================
-function bindControls() {
-  // 1. 6 Realm Bank Pads
-  dom.realmPads.forEach((pad) => {
-    pad.addEventListener('click', () => {
-      audio.ensureContext();
-      audio.playUiClick('click');
-      const bank = REALM_BANKS.find((b) => b.id === pad.dataset.bank);
-      if (!bank) return;
-      const cur = state.stationIndex;
-      if (cur >= bank.start && cur <= bank.end) {
-        // Already in this realm bank: cycle to next station within the bank!
-        const nextInBank = cur < bank.end ? cur + 1 : bank.start;
-        tuneToIndex(nextInBank, false);
-      } else {
-        tuneToIndex(bank.start, false);
-      }
-    });
-  });
-
-  // 2. AA-2400 Vertical SCAN / TUNE Ribbed Roller (scrubs 001..050)
-  const updateFromScanY = (clientY) => {
-    const rect = dom.scanRoller.getBoundingClientRect();
-    const norm = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
-    const idx = Math.round(norm * (STATIONS.length - 1));
-    if (idx !== state.stationIndex) tuneToIndex(idx, true);
-  };
-
-  dom.scanRoller.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    dom.scanRoller.setPointerCapture(e.pointerId);
-    audio.ensureContext();
-    updateFromScanY(e.clientY);
-  });
-  dom.scanRoller.addEventListener('pointermove', (e) => {
-    if (dom.scanRoller.hasPointerCapture(e.pointerId)) updateFromScanY(e.clientY);
-  });
-  dom.scanRoller.addEventListener('wheel', (e) => {
-    e.preventDefault();
-    tuneToIndex(state.stationIndex + (e.deltaY > 0 ? 1 : -1), true);
-  }, { passive: false });
-
-  // 3. Game Boy Molded Cross D-Pad
-  dom.btnDpadUp.addEventListener('click', () => {
-    audio.ensureContext();
-    tuneToIndex(state.stationIndex - 1, true);
-  });
-  dom.btnDpadDown.addEventListener('click', () => {
-    audio.ensureContext();
-    tuneToIndex(state.stationIndex + 1, true);
-  });
-  dom.btnDpadLeft.addEventListener('click', () => {
-    audio.ensureContext();
-    audio.playUiClick('click');
-    const curBankIdx = REALM_BANKS.findIndex((b) => b.id === currentStation().bank);
-    const prevBank = REALM_BANKS[(curBankIdx - 1 + REALM_BANKS.length) % REALM_BANKS.length];
-    tuneToIndex(prevBank.start, false);
-  });
-  dom.btnDpadRight.addEventListener('click', () => {
-    audio.ensureContext();
-    audio.playUiClick('click');
-    const curBankIdx = REALM_BANKS.findIndex((b) => b.id === currentStation().bank);
-    const nextBank = REALM_BANKS[(curBankIdx + 1) % REALM_BANKS.length];
-    tuneToIndex(nextBank.start, false);
-  });
-
-  // 4. AA-2400 Knurled Rotary Station Tuner Dial
-  let startY = 0;
-  let startX = 0;
-  let startIdx = state.stationIndex;
-
-  dom.dial.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('#btn-dial-ok')) return;
-    e.preventDefault();
-    dom.dial.setPointerCapture(e.pointerId);
-    audio.ensureContext();
-    startY = e.clientY;
-    startX = e.clientX;
-    startIdx = state.stationIndex;
-  });
-  dom.dial.addEventListener('pointermove', (e) => {
-    if (!dom.dial.hasPointerCapture(e.pointerId)) return;
-    const delta = ((startY - e.clientY) + (e.clientX - startX) * 0.8) / 8;
-    const target = Math.max(0, Math.min(STATIONS.length - 1, Math.round(startIdx + delta)));
-    if (target !== state.stationIndex) tuneToIndex(target, true);
-  });
-  dom.dial.addEventListener('wheel', (e) => {
-    e.preventDefault();
-    tuneToIndex(state.stationIndex + (e.deltaY > 0 ? 1 : -1), true);
-  }, { passive: false });
-
-  dom.btnDialOk.addEventListener('click', (e) => {
-    e.stopPropagation();
-    audio.ensureContext();
-    toggleFavoriteCurrent();
-  });
-
-  // 5. Game Boy Tilted B (Random Station) & A (Shuffle 144 Combo)
-  dom.btnGbB.addEventListener('click', () => {
-    audio.ensureContext();
-    let rnd = Math.floor(Math.random() * STATIONS.length);
-    if (rnd === state.stationIndex) rnd = (rnd + 1) % STATIONS.length;
-    tuneToIndex(rnd, true);
-  });
-
-  dom.btnGbA.addEventListener('click', () => {
-    audio.ensureContext();
-    shuffleHardwareCombo();
-  });
-
-  // 6. Bottom Transport Bar (Live Play/Pause & Sleep Timer Odometer)
-  dom.btnPlay.addEventListener('click', async () => {
-    audio.ensureContext();
-    audio.playUiClick('click');
-    await audio.togglePlay();
-    syncTransportUI();
-  });
-
-  dom.btnTimer.addEventListener('click', () => {
-    cycleSleepTimer();
-  });
-
-  // 7. In-LCD SYS OS
-  dom.btnSys.addEventListener('click', () => {
-    audio.playUiClick('click');
-    setSysOpen(!sysOpen);
-  });
-  dom.btnSysClose.addEventListener('click', () => {
-    audio.playUiClick('click');
-    setSysOpen(false);
-  });
-  dom.sysTabs.forEach((tab) => {
-    tab.addEventListener('click', () => {
-      audio.playUiClick('click');
-      switchSysTab(tab.dataset.sysTab);
-    });
-  });
-
-  dom.rowWarmth.addEventListener('click', () => {
-    audio.playUiClick('ratchet');
-    const idx = WARMTH_STEPS.findIndex((w) => w.offset === state.warmthOffset);
-    const next = WARMTH_STEPS[(idx + 1) % WARMTH_STEPS.length];
+  if (sysCursor === 0) { cycleChassis(dir); }
+  else if (sysCursor === 1) { cycleLcd(dir); }
+  else if (sysCursor === 2) {
+    const i = WARMTH_STEPS.findIndex((w) => w.offset === state.warmthOffset);
+    const next = WARMTH_STEPS[(i + dir + WARMTH_STEPS.length) % WARMTH_STEPS.length];
     state.warmthOffset = next.offset;
     audio.setWarmthOffset(state.warmthOffset);
-    renderSysControls();
-    renderSyncTelemetry();
     saveState();
-    showToast(`TONE: ${next.label}`);
-  });
-
-  dom.rowDspQuality.addEventListener('click', () => {
-    audio.playUiClick('click');
+    showSysToast(`TONE WARMTH: ${next.label}`);
+  } else if (sysCursor === 3) {
     state.quality = state.quality === 'studio' ? 'eco' : 'studio';
     audio.setQuality(state.quality);
-    renderSysControls();
     saveState();
-    showToast(`DSP: ${state.quality.toUpperCase()}`);
-  });
-
-  dom.rowUiClicks.addEventListener('click', () => {
+    showSysToast(`DSP MODE: ${state.quality.toUpperCase()}`);
+  } else if (sysCursor === 4) {
     state.uiClicks = !state.uiClicks;
     audio.uiClicksEnabled = state.uiClicks;
-    if (state.uiClicks) audio.playUiClick('click');
-    renderSysControls();
     saveState();
-    showToast(`CLICKS: ${state.uiClicks ? 'ON' : 'OFF'}`);
-  });
-
-  dom.rowResetAll.addEventListener('click', () => {
+    showSysToast(`MECHANICAL CLICKS: ${state.uiClicks ? 'ON' : 'OFF'}`);
+  } else if (sysCursor === 5) {
+    shuffleCombo();
+  } else if (sysCursor === 6) {
+    setUiMode('sys-fav');
+    return;
+  } else if (sysCursor === 7) {
     audio.playUiClick('ratchet');
     state = createDefaultState();
     audio.uiClicksEnabled = state.uiClicks;
     audio.setQuality(state.quality);
-    audio.setWarmthOffset(state.warmthOffset);
+    audio.setWarmthOffset(0);
     audio.tuneStation(currentStation());
     applyHardwareThemes();
     renderStationUI();
-    renderSysControls();
+    renderOdometer();
     saveState();
-    showToast('FACTORY DEFAULTS RESTORED');
+    showSysToast('FACTORY DEFAULTS RESTORED');
+  }
+  renderSysMainMenu();
+}
+
+function toggleFavoriteCurrent() {
+  audio.playUiClick('click');
+  const stn = currentStation();
+  const idx = state.favorites.indexOf(stn.num);
+  if (idx >= 0) state.favorites.splice(idx, 1);
+  else {
+    state.favorites.push(stn.num);
+    state.favorites.sort((a, b) => a - b);
+  }
+  renderStationUI();
+  saveState();
+}
+
+// ============================================================================
+// PHYSICAL HARDWARE BUTTON & ROLLER BINDINGS
+// ============================================================================
+function bindHardwareControls() {
+  // 1. Top Hardware Power / Play Slide Switch
+  dom.btnPlay.addEventListener('click', async () => {
+    audio.ensureContext();
+    audio.playUiClick('ratchet');
+    await audio.togglePlay();
+    syncTransportUI();
   });
 
-  // Keyboard shortcuts
+  // 2. FOLIO-01 Horizontal 6-Bank Recessed Roller directly under LCD
+  const updateBankFromX = (clientX) => {
+    const rect = dom.bankRoller.getBoundingClientRect();
+    const norm = Math.max(0, Math.min(0.9999, (clientX - rect.left) / rect.width));
+    const bIdx = Math.floor(norm * REALM_BANKS.length);
+    if (bIdx !== currentBankIndex()) {
+      if (uiMode !== 'live') setUiMode('live');
+      jumpToBank(bIdx, true);
+    }
+  };
+
+  dom.bankRoller.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    dom.bankRoller.setPointerCapture(e.pointerId);
+    audio.ensureContext();
+    updateBankFromX(e.clientX);
+  });
+  dom.bankRoller.addEventListener('pointermove', (e) => {
+    if (dom.bankRoller.hasPointerCapture(e.pointerId)) updateBankFromX(e.clientX);
+  });
+  dom.bankRoller.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    if (uiMode !== 'live') setUiMode('live');
+    jumpToBank(currentBankIndex() + (e.deltaY > 0 ? 1 : -1), true);
+  }, { passive: false });
+
+  // 3. Oversized Classic Game Boy Cross D-Pad
+  dom.btnDpadUp.addEventListener('click', () => {
+    audio.ensureContext();
+    if (uiMode === 'live') {
+      jumpToBank(currentBankIndex() - 1, true);
+    } else if (uiMode === 'sys-main') {
+      audio.playUiClick('tick');
+      sysCursor = (sysCursor - 1 + SYS_MAIN_COUNT) % SYS_MAIN_COUNT;
+      renderSysMainMenu();
+    } else if (uiMode === 'sys-fav' && state.favorites.length) {
+      audio.playUiClick('tick');
+      favCursor = (favCursor - 1 + state.favorites.length) % state.favorites.length;
+      renderSysFavMenu();
+    }
+  });
+
+  dom.btnDpadDown.addEventListener('click', () => {
+    audio.ensureContext();
+    if (uiMode === 'live') {
+      jumpToBank(currentBankIndex() + 1, true);
+    } else if (uiMode === 'sys-main') {
+      audio.playUiClick('tick');
+      sysCursor = (sysCursor + 1) % SYS_MAIN_COUNT;
+      renderSysMainMenu();
+    } else if (uiMode === 'sys-fav' && state.favorites.length) {
+      audio.playUiClick('tick');
+      favCursor = (favCursor + 1) % state.favorites.length;
+      renderSysFavMenu();
+    }
+  });
+
+  dom.btnDpadLeft.addEventListener('click', () => {
+    audio.ensureContext();
+    if (uiMode === 'live') {
+      tuneToIndex(state.stationIndex - 1, true);
+    } else if (uiMode === 'sys-main') {
+      handleSysAdjust(-1);
+    } else if (uiMode === 'sys-fav') {
+      audio.playUiClick('click');
+      setUiMode('sys-main');
+    }
+  });
+
+  dom.btnDpadRight.addEventListener('click', () => {
+    audio.ensureContext();
+    if (uiMode === 'live') {
+      tuneToIndex(state.stationIndex + 1, true);
+    } else if (uiMode === 'sys-main') {
+      handleSysAdjust(1);
+    }
+  });
+
+  // 4. Oversized Classic Game Boy A & B Buttons
+  dom.btnGbA.addEventListener('click', () => {
+    audio.ensureContext();
+    if (uiMode === 'live') {
+      let rnd = Math.floor(Math.random() * STATIONS.length);
+      if (rnd === state.stationIndex) rnd = (rnd + 1) % STATIONS.length;
+      tuneToIndex(rnd, true);
+    } else if (uiMode === 'sys-main') {
+      handleSysAdjust(1);
+    } else if (uiMode === 'sys-fav') {
+      if (state.favorites.length) {
+        const stnNum = state.favorites[favCursor];
+        audio.playUiClick('ratchet');
+        tuneToIndex(stnNum - 1, false);
+        setUiMode('live');
+      } else {
+        setUiMode('sys-main');
+      }
+    }
+  });
+
+  dom.btnGbB.addEventListener('click', () => {
+    audio.ensureContext();
+    if (uiMode === 'live') {
+      toggleFavoriteCurrent();
+    } else if (uiMode === 'sys-fav') {
+      audio.playUiClick('click');
+      setUiMode('sys-main');
+    } else if (uiMode === 'sys-main') {
+      audio.playUiClick('click');
+      setUiMode('live');
+    }
+  });
+
+  // 5. Angled Game Boy SELECT (SYS) & START (SLEEP TIMER) Pills
+  dom.btnSys.addEventListener('click', () => {
+    audio.ensureContext();
+    audio.playUiClick('click');
+    setUiMode(uiMode === 'live' ? 'sys-main' : 'live');
+  });
+
+  dom.btnTimer.addEventListener('click', () => {
+    audio.ensureContext();
+    cycleSleepTimer();
+  });
+
+  // Keyboard support mirroring hardware buttons
   document.addEventListener('keydown', (e) => {
-    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-    if (e.key === 'Escape' && sysOpen) { setSysOpen(false); return; }
-    if (e.key === 'ArrowUp') { e.preventDefault(); tuneToIndex(state.stationIndex - 1, true); }
-    else if (e.key === 'ArrowDown') { e.preventDefault(); tuneToIndex(state.stationIndex + 1, true); }
-    else if (e.key === 'ArrowLeft') { e.preventDefault(); dom.btnDpadLeft.click(); }
+    if (e.key === 'ArrowUp')    { e.preventDefault(); dom.btnDpadUp.click(); }
+    else if (e.key === 'ArrowDown')  { e.preventDefault(); dom.btnDpadDown.click(); }
+    else if (e.key === 'ArrowLeft')  { e.preventDefault(); dom.btnDpadLeft.click(); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); dom.btnDpadRight.click(); }
+    else if (e.key === 'Enter' || e.key.toLowerCase() === 'a') { e.preventDefault(); dom.btnGbA.click(); }
+    else if (e.key === 'Escape' || e.key.toLowerCase() === 'b') { e.preventDefault(); dom.btnGbB.click(); }
     else if (e.key === ' ') { e.preventDefault(); dom.btnPlay.click(); }
+    else if (e.key.toLowerCase() === 's') { e.preventDefault(); dom.btnSys.click(); }
   });
 }
 
 // ============================================================================
-// LIVE DOT-MATRIX LCD OSCILLOSCOPE + UTC SYNC TICKER
+// LIVE OSCILLOSCOPE + PIXEL ART ANIMATION + UTC CLOCK
 // ============================================================================
-function startScopeAndClock() {
+function startVisualLoops() {
   const canvas = dom.lcdScope;
   const ctx2d = canvas.getContext('2d');
   const buf = new Uint8Array(128);
   let phase = 0;
 
+  // Tick UTC sync clock & subtle 1-bit pixel art animation
   setInterval(() => {
-    if (!sysOpen) renderSyncTelemetry();
-  }, 1000);
+    animFrameToggle = (animFrameToggle + 1) % 2;
+    if (uiMode === 'live') {
+      renderSyncTelemetry();
+      drawPixelArt();
+    }
+  }, 850);
 
   const draw = () => {
-    if (!sysOpen) {
+    if (uiMode === 'live') {
       const w = canvas.width;
       const h = canvas.height;
       ctx2d.clearRect(0, 0, w, h);
@@ -746,18 +958,24 @@ function updateMediaSession() {
   if (!('mediaSession' in navigator)) return;
   try {
     const stn = currentStation();
-    const art = generateMediaArt();
+    const isHttp = location.protocol === 'http:' || location.protocol === 'https:';
+    const artwork = isHttp
+      ? [
+          { src: new URL('./icons/icon-192.png', location.href).href, sizes: '192x192', type: 'image/png' },
+          { src: new URL('./icons/icon-512.png', location.href).href, sizes: '512x512', type: 'image/png' }
+        ]
+      : (generateMediaArt() ? [{ src: generateMediaArt(), sizes: '256x256', type: 'image/png' }] : []);
     navigator.mediaSession.metadata = new MediaMetadata({
       title: `STN ${stn.code} • ${stn.name}`,
-      artist: 'AETHER-01 // LIVE REALM RADIO',
+      artist: 'AETHER-01 // HANDHELD REALM RADIO',
       album: stn.scene,
-      artwork: art ? [{ src: art, sizes: '256x256', type: 'image/png' }] : []
+      artwork
     });
     navigator.mediaSession.playbackState = audio.isPlaying ? 'playing' : 'paused';
   } catch (_) {}
 }
 
-function initMediaSessionAndSw() {
+function initMediaAndSw() {
   if ('mediaSession' in navigator) {
     try {
       navigator.mediaSession.setActionHandler('play', async () => { await audio.play(); syncTransportUI(); });
@@ -768,6 +986,7 @@ function initMediaSessionAndSw() {
   }
 
   const unlock = () => {
+    audio._setAudioSessionPlayback();
     if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume().catch(() => {});
   };
   document.addEventListener('touchstart', unlock, { passive: true });
@@ -780,7 +999,6 @@ function initMediaSessionAndSw() {
 
 function init() {
   initOdometer();
-  buildThemeGrids();
   audio.uiClicksEnabled = state.uiClicks;
   audio.setQuality(state.quality);
   audio.setWarmthOffset(state.warmthOffset);
@@ -788,10 +1006,9 @@ function init() {
   applyHardwareThemes();
   renderStationUI();
   syncTransportUI();
-  renderSysControls();
-  bindControls();
-  initMediaSessionAndSw();
-  startScopeAndClock();
+  bindHardwareControls();
+  initMediaAndSw();
+  startVisualLoops();
 }
 
 init();

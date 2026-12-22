@@ -1,7 +1,7 @@
 {
-  "name": "AETHER-01 // Ambient Sound & Generative Audio Console",
+  "name": "AETHER-01 // Handheld Procedural Station Radio",
   "short_name": "AETHER-01",
-  "description": "Tactile hardware-inspired procedural white noise machine and generative ambient music synthesizer. 100% Web Audio synthesized, zero loops, completely offline.",
+  "description": "Game Boy & FOLIO-01 inspired handheld procedural radio with 50 UTC-synced live ambient & music stations, 12 chassis themes, and 12 LCD themes. 100% Web Audio synthesized, zero loops, completely offline.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
@@ -11,16 +11,10 @@
   "categories": ["music", "utilities", "lifestyle"],
   "icons": [
     {
-      "src": "./icons/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
-    },
-    {
       "src": "./icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "./icons/icon-512.png",

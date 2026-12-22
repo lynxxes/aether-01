@@ -2,7 +2,7 @@
 // AETHER-01 // OFFLINE-FIRST SERVICE WORKER
 // ============================================================================
 
-const CACHE_NAME = 'aether-01-cache-v4';
+const CACHE_NAME = 'aether-01-cache-v6';
 const ASSETS = [
   './',
   './index.html',
@@ -11,7 +11,7 @@ const ASSETS = [
   './js/app.js',
   './js/audio-engine.js',
   './js/presets.js',
-  './icons/icon.svg',
+  './icons/apple-touch-icon.png',
   './icons/icon-192.png',
   './icons/icon-512.png'
 ];

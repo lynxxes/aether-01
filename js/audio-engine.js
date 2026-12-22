@@ -136,6 +136,35 @@ function createPulseWave(ctx, duty = 0.25, harmonics = 28) {
   return ctx.createPeriodicWave(real, imag, { disableNormalization: false });
 }
 
+// Synthesize a 1-second silent 8-bit mono PCM WAV in memory (zero external files).
+// Playing a non-muted silent <audio> loop alongside Web Audio forces iOS Safari /
+// Home Screen PWAs into AVAudioSessionCategoryPlayback so audio plays even when
+// the physical iPhone ringer/silent switch is OFF.
+function createSilentWavUrl() {
+  const sampleRate = 8000;
+  const numSamples = sampleRate; // 1.0s
+  const buf = new ArrayBuffer(44 + numSamples);
+  const view = new DataView(buf);
+  const writeStr = (off, str) => {
+    for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+  };
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + numSamples, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);          // PCM
+  view.setUint16(22, 1, true);          // Mono
+  view.setUint32(24, sampleRate, true); // Sample rate
+  view.setUint32(28, sampleRate, true); // Byte rate
+  view.setUint16(32, 1, true);          // Block align
+  view.setUint16(34, 8, true);          // 8-bit unsigned PCM
+  writeStr(36, 'data');
+  view.setUint32(40, numSamples, true);
+  new Uint8Array(buf, 44).fill(0x80);   // 0x80 = exact zero-amplitude silence
+  return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+}
+
 // ============================================================================
 // MAIN LIVE PROCEDURAL STATION ENGINE
 // ============================================================================
@@ -150,6 +179,11 @@ export class AetherStationEngine {
     this.uiClicksEnabled = true;
     this.quality = 'studio';
     this.userWarmthOffset = 0; // -30..+30 fine warmth trim from SYS
+
+    // iOS Silent/Ringer-Off Playback Session Anchor
+    this.iosAudioEl = null;
+    this.iosSilentUrl = null;
+    this._iosStopTimer = null;
 
     // Master buses
     this.envBus = null;
@@ -179,7 +213,69 @@ export class AetherStationEngine {
     this.lastScheduledBeat = -1;
   }
 
+  _setAudioSessionPlayback() {
+    try {
+      if (typeof navigator !== 'undefined' && 'audioSession' in navigator && navigator.audioSession) {
+        if (navigator.audioSession.type !== 'playback') {
+          navigator.audioSession.type = 'playback';
+        }
+      }
+    } catch (_) {}
+  }
+
+  _ensureIosPlaybackAnchor() {
+    if (this.iosAudioEl || typeof document === 'undefined') return this.iosAudioEl;
+    try {
+      this.iosSilentUrl = createSilentWavUrl();
+      const el = document.createElement('audio');
+      el.setAttribute('playsinline', '');
+      el.setAttribute('webkit-playsinline', '');
+      el.setAttribute('x-webkit-airplay', 'allow');
+      el.preload = 'auto';
+      el.loop = true;
+      el.muted = false; // Must be unmuted so iOS routes through media playback channel
+      el.volume = 0.01;
+      el.src = this.iosSilentUrl;
+      this.iosAudioEl = el;
+    } catch (_) {}
+    return this.iosAudioEl;
+  }
+
+  _startIosPlaybackAnchor() {
+    this._setAudioSessionPlayback();
+    if (this._iosStopTimer) {
+      clearTimeout(this._iosStopTimer);
+      this._iosStopTimer = null;
+    }
+    const el = this._ensureIosPlaybackAnchor();
+    if (el) {
+      try {
+        const p = el.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch (_) {}
+    }
+  }
+
+  _stopIosPlaybackAnchor(delayMs = 1600) {
+    if (this._iosStopTimer) {
+      clearTimeout(this._iosStopTimer);
+      this._iosStopTimer = null;
+    }
+    const stopNow = () => {
+      if (this.isPlaying) return;
+      if (this.iosAudioEl) {
+        try { this.iosAudioEl.pause(); } catch (_) {}
+      }
+    };
+    if (delayMs > 0) {
+      this._iosStopTimer = setTimeout(stopNow, delayMs);
+    } else {
+      stopNow();
+    }
+  }
+
   ensureContext() {
+    this._setAudioSessionPlayback();
     if (this.isInitialized && this.ctx) {
       if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
       return this.ctx;
@@ -351,6 +447,9 @@ export class AetherStationEngine {
   }
 
   async play() {
+    // Must fire synchronously inside user gesture before any await so iOS switches
+    // to AVAudioSessionCategoryPlayback even when the physical silent switch is OFF
+    this._startIosPlaybackAnchor();
     const ctx = this.ensureContext();
     if (ctx.state === 'suspended') await ctx.resume();
     const now = ctx.currentTime;
@@ -380,6 +479,8 @@ export class AetherStationEngine {
     g.linearRampToValueAtTime(0.0001, now + 1.5);
 
     this._stopScheduler();
+    // Wait until the 1.5s fade-out completes before releasing the iOS playback session
+    this._stopIosPlaybackAnchor(1600);
   }
 
   setSleepFadeRatio(ratio) {

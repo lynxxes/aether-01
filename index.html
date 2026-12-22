@@ -4,14 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#18191c" id="meta-theme-color" />
-  <meta name="description" content="AETHER-01 — Retro Game Boy & handheld radio-inspired procedural ambient station player. 50 live UTC-synced procedural worlds, 12 chassis themes, 12 LCD themes, offline PWA." />
+  <meta name="description" content="AETHER-01 — Game Boy & FOLIO-01 inspired handheld procedural station radio. 50 live UTC-synced worlds, 12 chassis themes, 12 LCD themes, 100% hardware-button navigated offline PWA." />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="AETHER-01" />
-  <title>AETHER-01 // 50 LIVE PROCEDURAL REALM STATIONS</title>
+  <title>AETHER-01 // HANDHELD REALM SYNTH · 50 LIVE STATIONS</title>
   <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
-  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./icons/icon-512.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -24,288 +25,227 @@
       <span class="screw screw-br" aria-hidden="true"></span>
 
       <!-- ================================================================
-           ZONE 1: TOP HANDHELD HEADER
+           ZONE 1: TOP HEADER + INTEGRATED HARDWARE POWER / PLAY SLIDE SWITCH
            ================================================================ -->
       <header class="hh-header">
         <div class="brand-stack">
           <h1 class="brand-main">AETHER-01</h1>
-          <div class="brand-sub">LIVE REALM RADIO // 50 STATIONS</div>
+          <div class="brand-sub">DOT-MATRIX REALM RADIO // 50 LIVE</div>
         </div>
 
-        <div class="header-right">
-          <button type="button" class="sys-keycap" id="btn-sys" aria-pressed="false" aria-label="Toggle System Config Menu in LCD">
-            <span class="sys-dot"></span>
-            <span>SYS</span>
+        <!-- Creative Integrated Hardware Slide Switch for Power / Live Audio -->
+        <div class="pwr-switch-unit">
+          <span class="sw-label" id="sw-lbl-off">OFF</span>
+          <button type="button" class="hw-slide-switch" id="btn-play" role="switch" aria-checked="false" aria-label="Power and Live Playback Slide Switch">
+            <span class="sw-track">
+              <span class="sw-thumb">
+                <span class="sw-ribs" aria-hidden="true"></span>
+              </span>
+            </span>
           </button>
-          <div class="sig-bars" id="sig-bars" aria-hidden="true">
-            <span></span><span></span><span></span><span></span>
-          </div>
-          <div class="pwr-jewel-wrap" title="Power Status">
-            <span class="led-jewel standby" id="led-pwr" aria-label="Power LED"></span>
-            <span class="micro-silk">PWR</span>
-          </div>
+          <span class="sw-label sw-label-on" id="sw-lbl-on">ON</span>
         </div>
       </header>
 
       <div class="chassis-seam" aria-hidden="true"></div>
 
       <!-- ================================================================
-           ZONE 2: PROMINENT RECESSED HANDHELD LCD SCREEN
-           (Live UTC Station Readout + 50-Station Tuner Bar + In-LCD SYS OS)
+           ZONE 2: LARGE GAME BOY BOX SCREEN HOUSING (100% NON-TOUCH)
            ================================================================ -->
-      <section class="lcd-housing" aria-label="Handheld LCD Screen">
-        <div class="lcd-bezel">
-          <div class="lcd-screen" id="lcd-screen">
-            <div class="lcd-dot-grid" aria-hidden="true"></div>
-            <div class="lcd-glass-glare" aria-hidden="true"></div>
+      <section class="gb-screen-housing" aria-label="Non-Touch Dot-Matrix LCD Screen">
+        <div class="gb-lens">
+          <!-- Classic Game Boy Dual Accent Top Stripe -->
+          <div class="lens-top-bar" aria-hidden="true">
+            <span class="lens-stripes"></span>
+            <span class="lens-title">DOT MATRIX WITH STEREO SYNTH</span>
+            <span class="lens-stripes lens-stripes-short"></span>
+          </div>
 
-            <!-- VIEW A: LIVE STATION BROADCAST DISPLAY -->
-            <div class="lcd-view-live" id="lcd-view-live">
-              <div class="lcd-top-line">
-                <div class="lcd-stn-heading">
-                  <span class="lcd-stn-num" id="lcd-stn-num">STN 001</span>
-                  <span class="lcd-bullet">•</span>
-                  <span class="lcd-stn-name" id="lcd-patch">KEEPING WATCH</span>
-                  <span class="lcd-fav-star" id="lcd-fav-star" hidden>★</span>
-                </div>
-                <span class="lcd-live-pill" id="lcd-live-pill">● STANDBY</span>
-              </div>
-
-              <div class="lcd-scene-desc" id="lcd-scene">WATCHTOWER WALL · NIGHT WIND, BRAZIER FIRE &amp; CALM PADS</div>
-
-              <div class="lcd-mid-strip">
-                <canvas id="lcd-scope" class="lcd-scope" width="210" height="32" aria-label="Live procedural oscilloscope"></canvas>
-                <div class="lcd-style-stack">
-                  <span class="lcd-style-badge" id="lcd-style-badge">PADS · D MIN</span>
-                  <span class="lcd-sleep-mini" id="lcd-sleep">SLP: OFF</span>
-                </div>
-              </div>
-
-              <!-- AA-2400 Segmented 50-Station Frequency Scale -->
-              <div class="lcd-tuner-scale" aria-hidden="true">
-                <div class="tuner-ticks-bar">
-                  <div class="tuner-cursor" id="lcd-tuner-cursor"></div>
-                </div>
-                <div class="tuner-labels">
-                  <span>001</span><span>013</span><span>025</span><span>038</span><span>050</span>
-                </div>
-              </div>
-
-              <div class="lcd-sync-row">
-                <span id="lcd-sync-status">SYNC: UTC 00:00:00Z / 48KHZ</span>
-                <span id="lcd-combo-mini">OBSIDIAN · SAGE</span>
-              </div>
-
-              <div class="lcd-bank-strip" id="lcd-bank-strip" aria-hidden="true">
-                <span data-lcd-bank="watch" class="active">[WATCH]</span>
-                <span data-lcd-bank="city">[CITY]</span>
-                <span data-lcd-bank="gamer">[GAMER]</span>
-                <span data-lcd-bank="study">[STUDY]</span>
-                <span data-lcd-bank="sanctuary">[SANCT]</span>
-                <span data-lcd-bank="wild">[WILD]</span>
+          <div class="lens-body">
+            <!-- Iconic Game Boy Left-Bezel Glowing ON AIR Jewel LED -->
+            <div class="bezel-led-col" aria-hidden="true">
+              <span class="led-jewel" id="led-pwr"></span>
+              <span class="bezel-led-txt">AIR</span>
+              <div class="bezel-sig" id="sig-bars">
+                <span></span><span></span><span></span>
               </div>
             </div>
 
-            <!-- VIEW B: IN-LCD HARDWARE SYS OS (12 CHASSIS × 12 LCD + AUDIO + FAV) -->
-            <div class="lcd-view-sys" id="lcd-view-sys" hidden>
-              <div class="lcd-sys-tabs" role="tablist">
-                <button type="button" class="lcd-tab active" data-sys-tab="chassis" role="tab" aria-selected="true">CHASSIS</button>
-                <button type="button" class="lcd-tab" data-sys-tab="screen" role="tab" aria-selected="false">SCREEN</button>
-                <button type="button" class="lcd-tab" data-sys-tab="audio" role="tab" aria-selected="false">AUDIO</button>
-                <button type="button" class="lcd-tab" data-sys-tab="fav" role="tab" aria-selected="false">FAV</button>
-                <button type="button" class="lcd-tab lcd-tab-exit" id="btn-sys-close" aria-label="Exit System Menu">EXIT</button>
-              </div>
+            <!-- Strictly Non-Touch Dot-Matrix LCD Screen -->
+            <div class="lcd-screen" id="lcd-screen" aria-live="polite">
+              <div class="lcd-dot-grid" aria-hidden="true"></div>
+              <div class="lcd-glass-glare" aria-hidden="true"></div>
 
-              <div class="lcd-sys-pane" id="sys-pane-chassis">
-                <div class="lcd-theme-grid" id="chassis-grid" aria-label="12 Chassis Themes"></div>
-              </div>
+              <!-- VIEW A: LIVE STATION BROADCAST SCREEN -->
+              <div class="lcd-view-live" id="lcd-view-live">
+                <div class="lcd-header-bar">
+                  <span id="lcd-stn-num">STN 001/050</span>
+                  <span id="lcd-realm-name">WATCH &amp; HEARTH</span>
+                  <span class="lcd-pill" id="lcd-live-pill">STANDBY</span>
+                </div>
 
-              <div class="lcd-sys-pane" id="sys-pane-screen" hidden>
-                <div class="lcd-theme-grid" id="lcd-grid" aria-label="12 LCD Screen Themes"></div>
-              </div>
+                <div class="lcd-title-block">
+                  <div class="lcd-title-row">
+                    <span class="lcd-stn-name" id="lcd-patch">KEEPING WATCH</span>
+                    <span class="lcd-fav-star" id="lcd-fav-star" hidden>★</span>
+                  </div>
+                  <div class="lcd-scene-desc" id="lcd-scene">WATCHTOWER WALL · NIGHT WIND, BRAZIER FIRE &amp; CALM PADS</div>
+                </div>
 
-              <div class="lcd-sys-pane" id="sys-pane-audio" hidden>
-                <div class="lcd-menu-list">
-                  <button type="button" class="lcd-menu-row" id="row-warmth">
-                    <span>TONE WARMTH / LPF</span>
-                    <b id="val-warmth">NORMAL (0)</b>
-                  </button>
-                  <button type="button" class="lcd-menu-row" id="row-dsp-quality">
-                    <span>DSP ENGINE QUALITY</span>
-                    <b id="val-dsp-quality">STUDIO 48K</b>
-                  </button>
-                  <button type="button" class="lcd-menu-row" id="row-ui-clicks">
-                    <span>TACTILE MECH CLICKS</span>
-                    <b id="val-ui-clicks">ON</b>
-                  </button>
-                  <button type="button" class="lcd-menu-row" id="row-reset-all">
-                    <span>FACTORY DEFAULT RESET</span>
-                    <b>RESET ▸</b>
-                  </button>
+                <!-- Pixel-Art Realm Emblem + Live Oscilloscope Canvas -->
+                <div class="lcd-visual-box">
+                  <canvas id="lcd-pixel-art" class="lcd-pixel-art" width="60" height="60" aria-hidden="true"></canvas>
+                  <div class="lcd-scope-col">
+                    <canvas id="lcd-scope" class="lcd-scope" width="180" height="44" aria-hidden="true"></canvas>
+                    <div class="lcd-style-row">
+                      <span class="lcd-style-badge" id="lcd-style-badge">PADS · D MIN</span>
+                      <span class="lcd-sleep-mini" id="lcd-sleep">SLP: OFF</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 50-Station Frequency Scale -->
+                <div class="lcd-tuner-scale" aria-hidden="true">
+                  <div class="tuner-ticks-bar">
+                    <div class="tuner-cursor" id="lcd-tuner-cursor"></div>
+                  </div>
+                  <div class="tuner-labels">
+                    <span>001</span><span>013</span><span>025</span><span>038</span><span>050</span>
+                  </div>
+                </div>
+
+                <!-- UTC Sync & Hardware Button Legend -->
+                <div class="lcd-meta-row">
+                  <span id="lcd-sync-status">SYNC: 00:00:00Z · B0</span>
+                  <span id="lcd-combo-mini">OBSIDIAN · SAGE</span>
+                </div>
+                <div class="lcd-hint-bar">
+                  <span>◄►:STN</span>
+                  <span>▲▼:BANK</span>
+                  <span>A:RAND</span>
+                  <span>B:FAV</span>
+                  <span>SEL:SYS</span>
                 </div>
               </div>
 
-              <div class="lcd-sys-pane" id="sys-pane-fav" hidden>
-                <div class="lcd-fav-list" id="sys-fav-list"></div>
-              </div>
+              <!-- VIEW B: IN-LCD GAME BOY SYS OS (100% D-PAD + A/B NAVIGATED) -->
+              <div class="lcd-view-sys" id="lcd-view-sys" hidden>
+                <div class="lcd-header-bar">
+                  <span id="sys-header-title">SYS // HARDWARE CONFIG</span>
+                  <span id="sys-combo-count">144 COMBOS</span>
+                </div>
 
-              <div class="lcd-sys-footer">
-                <span id="sys-toast">12×12 = 144 HARDWARE COMBOS</span>
-                <span>SYS:EXIT</span>
+                <!-- Main SYS Menu List (8 Rows navigated via D-Pad ▲/▼ & ◄/► & A) -->
+                <div class="lcd-os-menu" id="sys-main-menu"></div>
+
+                <!-- Favorites Sub-Menu (navigated via D-Pad ▲/▼ & A to tune, B to return) -->
+                <div class="lcd-os-menu" id="sys-fav-menu" hidden></div>
+
+                <div class="lcd-sys-status" id="sys-toast">D-PAD: NAVIGATE · A: SET · B: EXIT</div>
+                <div class="lcd-hint-bar" id="sys-hint-bar">
+                  <span>▲▼:MOVE</span>
+                  <span>◄►:CHANGE</span>
+                  <span>A:SELECT</span>
+                  <span>B:BACK</span>
+                </div>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      <div class="chassis-seam" aria-hidden="true"></div>
-
       <!-- ================================================================
-           ZONE 3: AA-2400 6 REALM BANK PADS + VERTICAL SCAN/TUNE ROLLER
+           ZONE 3: FOLIO-01 RECESSED 6-BANK HORIZONTAL ROLLER + ODOMETER
            ================================================================ -->
-      <section class="deck-banks" aria-label="6 Realm Banks and 50-Station Scan Roller">
-        <div class="bank-grid" id="bank-grid" role="radiogroup" aria-label="Station Realm Banks">
-          <button type="button" class="realm-pad active" id="bank-watch" data-bank="watch" role="radio" aria-checked="true">
-            <span class="pad-led"></span>
-            <span class="pad-title">WATCH &amp;<br/>HEARTH</span>
-            <span class="pad-range">STN 001–009</span>
-          </button>
-          <button type="button" class="realm-pad" id="bank-city" data-bank="city" role="radio" aria-checked="false">
-            <span class="pad-led"></span>
-            <span class="pad-title">CITY &amp;<br/>LO-FI</span>
-            <span class="pad-range">STN 010–018</span>
-          </button>
-          <button type="button" class="realm-pad" id="bank-gamer" data-bank="gamer" role="radio" aria-checked="false">
-            <span class="pad-led"></span>
-            <span class="pad-title">8-BIT &amp;<br/>GAMER</span>
-            <span class="pad-range">STN 019–027</span>
-          </button>
-          <button type="button" class="realm-pad" id="bank-study" data-bank="study" role="radio" aria-checked="false">
-            <span class="pad-led"></span>
-            <span class="pad-title">STUDY &amp;<br/>FOCUS</span>
-            <span class="pad-range">STN 028–035</span>
-          </button>
-          <button type="button" class="realm-pad" id="bank-sanctuary" data-bank="sanctuary" role="radio" aria-checked="false">
-            <span class="pad-led"></span>
-            <span class="pad-title">SANCTUARY</span>
-            <span class="pad-range">STN 036–042</span>
-          </button>
-          <button type="button" class="realm-pad" id="bank-wild" data-bank="wild" role="radio" aria-checked="false">
-            <span class="pad-led"></span>
-            <span class="pad-title">WILDERNESS</span>
-            <span class="pad-range">STN 043–050</span>
-          </button>
+      <section class="folio-roller-deck" aria-label="6-Realm Horizontal Rotary Bank Dial and Mechanical Odometer">
+        <div class="bank-roller-unit">
+          <div class="roller-ticks-top" id="bank-roller-labels" aria-hidden="true">
+            <span data-bank-idx="0" class="active">WTC</span>
+            <span data-bank-idx="1">CTY</span>
+            <span data-bank-idx="2">8BT</span>
+            <span data-bank-idx="3">STD</span>
+            <span data-bank-idx="4">SNC</span>
+            <span data-bank-idx="5">WLD</span>
+          </div>
+          <div class="h-roller-pocket">
+            <span class="brass-cap" aria-hidden="true"></span>
+            <div class="h-roller-track" id="bank-roller" role="slider" tabindex="0"
+                 aria-label="6-Bank Horizontal Rotary Selector" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0">
+              <div class="h-roller-ticks" aria-hidden="true"></div>
+              <div class="h-roller-marker" id="bank-roller-marker"></div>
+            </div>
+            <span class="brass-cap" aria-hidden="true"></span>
+          </div>
+          <div class="roller-caption">
+            <span class="micro-silk">REALM BANK DIAL</span>
+            <span class="micro-silk roller-active-bank" id="roller-bank-label">01–09 WATCH</span>
+          </div>
         </div>
 
-        <!-- AA-2400 Vertical SCAN / TUNE Ribbed Thumbwheel Roller -->
-        <div class="scan-roller-col">
-          <span class="micro-silk">SCAN / TUNE</span>
-          <div class="scan-roller-body">
-            <div class="scan-scale" aria-hidden="true">
-              <span>001</span>
-              <span>013</span>
-              <span class="scan-cur" id="scan-cur-num">001</span>
-              <span>038</span>
-              <span>050</span>
-            </div>
-            <div class="scan-track" id="scan-roller" role="slider" tabindex="0"
-                 aria-label="Scan across 50 stations" aria-valuemin="1" aria-valuemax="50" aria-valuenow="1">
-              <div class="scan-drum">
-                <div class="scan-needle" id="scan-needle"></div>
-              </div>
-            </div>
+        <!-- FOLIO-01 4-Digit Mechanical Rolling Drum Odometer (Shows Sleep Countdown or Station #) -->
+        <div class="odo-unit">
+          <div class="odometer" id="timer-odometer" aria-label="Mechanical Odometer Readout">
+            <div class="odo-drum" id="odo-d1"><div class="odo-strip"></div></div>
+            <div class="odo-drum" id="odo-d2"><div class="odo-strip"></div></div>
+            <span class="odo-colon" id="odo-colon">:</span>
+            <div class="odo-drum" id="odo-d3"><div class="odo-strip"></div></div>
+            <div class="odo-drum" id="odo-d4"><div class="odo-strip"></div></div>
           </div>
+          <span class="micro-silk" id="odo-caption">STN // SLEEP</span>
         </div>
       </section>
 
       <div class="chassis-seam" aria-hidden="true"></div>
 
       <!-- ================================================================
-           ZONE 4: GAME BOY D-PAD + AA-2400 ROTARY DIAL + GAME BOY B/A BUTTONS
+           ZONE 4: LARGE CLASSIC GAME BOY CONTROLS (BIG D-PAD + BIG B & A)
            ================================================================ -->
-      <section class="gb-control-deck" aria-label="Game Boy D-Pad, Station Tuner Dial, and Action Buttons">
-        <!-- Left: Classic Game Boy Tactile Cross D-Pad -->
-        <div class="gb-dpad-zone">
-          <span class="micro-silk">BANK / STN</span>
+      <section class="gb-primary-deck" aria-label="Game Boy Primary Navigation Controls">
+        <!-- Oversized Classic Molded Cross D-Pad -->
+        <div class="dpad-zone">
           <div class="dpad" role="group" aria-label="Directional Pad">
-            <button type="button" class="dpad-arm dpad-up" id="btn-dpad-up" aria-label="Previous Station">▲</button>
-            <button type="button" class="dpad-arm dpad-down" id="btn-dpad-down" aria-label="Next Station">▼</button>
-            <button type="button" class="dpad-arm dpad-left" id="btn-dpad-left" aria-label="Previous Realm Bank">◄</button>
-            <button type="button" class="dpad-arm dpad-right" id="btn-dpad-right" aria-label="Next Realm Bank">►</button>
+            <button type="button" class="dpad-arm dpad-up" id="btn-dpad-up" aria-label="D-Pad Up">▲</button>
+            <button type="button" class="dpad-arm dpad-down" id="btn-dpad-down" aria-label="D-Pad Down">▼</button>
+            <button type="button" class="dpad-arm dpad-left" id="btn-dpad-left" aria-label="D-Pad Left">◄</button>
+            <button type="button" class="dpad-arm dpad-right" id="btn-dpad-right" aria-label="D-Pad Right">►</button>
             <span class="dpad-center" aria-hidden="true"></span>
           </div>
         </div>
 
-        <!-- Center: AA-2400 Knurled Rotary Station Tuner + OK Favorite Cap -->
-        <div class="tuner-center">
-          <span class="micro-silk">STATION TUNER</span>
-          <div class="dial-ring-wrap">
-            <div class="dial-ticks" aria-hidden="true"></div>
-            <div class="knurled-dial" id="station-dial" role="slider" tabindex="0"
-                 aria-label="Rotary Station Tuner" aria-valuemin="1" aria-valuemax="50" aria-valuenow="1">
-              <div class="dial-knurl-outer" id="dial-cap">
-                <span class="dial-notch"></span>
-              </div>
-              <button type="button" class="dial-center-cap" id="btn-dial-ok" title="Bookmark Favorite Station">
-                <span id="dial-ok-label">OK</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Right: Classic Game Boy Tilted B / A Round Tactile Buttons -->
-        <div class="gb-ab-zone">
-          <span class="micro-silk">RAND / COMBO</span>
+        <!-- Oversized Classic Tilted B & A Tactile Round Buttons -->
+        <div class="ab-zone">
           <div class="ab-cradle">
-            <div class="ab-btn-wrap ab-b-wrap">
-              <button type="button" class="gb-round-btn" id="btn-gb-b" aria-label="Tune Random Station">B</button>
-              <span class="ab-sub">RAND</span>
+            <div class="ab-col ab-b-col">
+              <button type="button" class="gb-round-btn" id="btn-gb-b" aria-label="B Button: Favorite or Back">B</button>
+              <span class="ab-label" id="lbl-gb-b">FAV ★</span>
             </div>
-            <div class="ab-btn-wrap ab-a-wrap">
-              <button type="button" class="gb-round-btn gb-btn-a" id="btn-gb-a" aria-label="Shuffle Chassis and LCD Combo">A</button>
-              <span class="ab-sub">COMBO</span>
+            <div class="ab-col ab-a-col">
+              <button type="button" class="gb-round-btn" id="btn-gb-a" aria-label="A Button: Random Station or Confirm">A</button>
+              <span class="ab-label" id="lbl-gb-a">RAND</span>
             </div>
           </div>
         </div>
       </section>
 
       <!-- ================================================================
-           ZONE 5: BOTTOM TRANSPORT BAR (AA-2400 PLAY BAR + ODOMETER + SLEEP)
+           ZONE 5: GAME BOY ANGLED SELECT/START PILLS + DIAGONAL SPEAKER SLOTS
            ================================================================ -->
-      <section class="transport-deck" aria-label="Live Playback and Sleep Timer">
-        <div class="transport-play-col">
-          <span class="micro-silk">LIVE BROADCAST · 1.5S SOFT FADE</span>
-          <button type="button" class="live-play-bar" id="btn-play" aria-pressed="false" aria-label="Play or Pause Live Station">
-            <span class="play-bar-dot" id="led-play"></span>
-            <span class="play-bar-icon" id="play-icon" aria-hidden="true">▶</span>
-            <span class="play-bar-text" id="play-label">LIVE PLAY / PAUSE</span>
-          </button>
-        </div>
-
-        <div class="transport-tmr-col">
-          <div class="odometer" id="timer-odometer" aria-label="Sleep Timer Mechanical Odometer">
-            <div class="odo-drum" id="odo-m1"><div class="odo-strip"></div></div>
-            <div class="odo-drum" id="odo-m2"><div class="odo-strip"></div></div>
-            <span class="odo-colon">:</span>
-            <div class="odo-drum" id="odo-s1"><div class="odo-strip"></div></div>
-            <div class="odo-drum" id="odo-s2"><div class="odo-strip"></div></div>
+      <footer class="gb-bottom-deck">
+        <div class="pill-pair">
+          <div class="pill-unit">
+            <button type="button" class="gb-pill" id="btn-sys" aria-pressed="false" aria-label="Select: System Menu"></button>
+            <span class="pill-lbl">SELECT · SYS</span>
           </div>
-          <button type="button" class="amber-plunger" id="btn-timer" aria-label="Cycle Sleep Timer Duration">
-            <span class="plunger-dot"></span>
-            <span>SLEEP</span>
-          </button>
+          <div class="pill-unit">
+            <button type="button" class="gb-pill pill-sleep" id="btn-timer" aria-label="Start: Cycle Sleep Timer"></button>
+            <span class="pill-lbl">START · SLEEP</span>
+          </div>
         </div>
-      </section>
 
-      <!-- ================================================================
-           FOOTER: STAMPED SERIAL + PERFORATED SPEAKER GRILLE
-           ================================================================ -->
-      <footer class="hh-footer" aria-hidden="true">
-        <div class="footer-silk">
-          <span>AETHER-01 · 50 LIVE PROCEDURAL STATIONS</span>
-          <span>144 COMBOS · UTC SYNC</span>
+        <!-- Classic Game Boy 6 Diagonal Slotted Speaker Vents -->
+        <div class="gb-speaker-vents" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span><span></span>
         </div>
-        <div class="grille-matrix"></div>
       </footer>
     </main>
   </div>
