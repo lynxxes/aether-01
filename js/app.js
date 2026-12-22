@@ -15,7 +15,7 @@ import {
   AetherStationEngine,
   filterPercentToHz,
   formatHz
-} from './audio-engine.js';
+} from './audio-engine.js?v=24';
 import { STATION_PIXEL_ART } from './pixel-art.js';
 import { AetherTelemetry, getTelemetryBaseUrl } from './telemetry.js';
 
@@ -41,6 +41,7 @@ function createDefaultState() {
     warmthOffset: 0,
     quality: 'studio',
     uiClicks: true,
+    haptics: true,
     favorites: [1, 2, 10, 19]
   };
 }
@@ -57,6 +58,7 @@ function loadState() {
       chassis: CHASSIS_THEMES.some((t) => t.id === p.chassis) ? p.chassis : def.chassis,
       lcd: LCD_THEMES.some((t) => t.id === p.lcd) ? p.lcd : def.lcd,
       stationIndex: Math.max(0, Math.min(STATIONS.length - 1, Number(p.stationIndex) || 0)),
+      haptics: typeof p.haptics === 'boolean' ? p.haptics : def.haptics,
       favorites: Array.isArray(p.favorites) ? p.favorites : def.favorites
     };
   } catch (_) {
@@ -68,9 +70,9 @@ let state = loadState();
 
 // In-LCD Game Boy OS navigation state (100% D-Pad + A/B driven)
 let uiMode = 'live'; // 'live' | 'sys-main' | 'sys-fav' | 'sys-stats'
-let sysCursor = 0;   // 0..9 in sys-main
+let sysCursor = 0;   // 0..10 in sys-main
 let favCursor = 0;   // 0..favorites.length-1 in sys-fav
-const SYS_MAIN_COUNT = 10;
+const SYS_MAIN_COUNT = 11;
 
 // Sleep timer runtime state
 let timerStepIdx = 0;
@@ -173,12 +175,144 @@ const dom = {
   btnTimer: $('btn-timer')
 };
 
-function haptic(ms = 8) {
+// ============================================================================
+// DUAL-PLATFORM HARDWARE HAPTIC ENGINE (iOS TAPTIC ENGINE + ANDROID VIBRATION)
+// Each physical control has its own tactile weight & waveform signature:
+//  - iOS 17.4–27+: Direct-tap transparent <label> -> <input type="checkbox" switch>
+//    overlay on every button (fires real iPhone Taptic Engine even on iOS 26.5+!)
+//  - iOS 17.4–26.4: Optional multi-pulse follow-up tick on heavy/confirm switches
+//  - Android / Web Vibration API: Custom per-button millisecond vibration waveforms
+// ============================================================================
+const IS_IOS = typeof navigator !== 'undefined' && (
+  /iPhone|iPad|iPod/i.test(navigator.userAgent || '') ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+);
+
+const HAPTIC_PROFILES = {
+  // Silicone membrane cross D-pad: tight, snappy directional rocker click
+  dpad:      { vibrate: 11,           iosFollowUpMs: null },
+  // Large convex A button (Random / Confirm): weighty affirmative ABS dome pop
+  btnA:      { vibrate: [17, 20, 9],  iosFollowUpMs: [56] },
+  // Large convex B button (Back / Normal): cushioned medium dome thump
+  btnB:      { vibrate: 13,           iosFollowUpMs: null },
+  // B button saving a Favorite (★): warm rising success double-pulse
+  favAdd:    { vibrate: [10, 38, 22], iosFollowUpMs: [66] },
+  // B button removing a Favorite: soft single drop
+  favRemove: { vibrate: 9,            iosFollowUpMs: null },
+  // SELECT · SYS elastomeric rubber pill: light, soft silicone rubber detent
+  pillSys:   { vibrate: 8,            iosFollowUpMs: null },
+  // START · SLEEP elastomeric pill stepping timer: crisp mechanical odometer notch
+  pillSleep: { vibrate: [9, 26, 7],   iosFollowUpMs: [54] },
+  // START · SLEEP resetting to OFF: soft settle click
+  sleepOff:  { vibrate: 12,           iosFollowUpMs: null },
+  // Power slide switch ON: heavy metallic slide-latch + spring lock-in
+  powerOn:   { vibrate: [24, 34, 15], iosFollowUpMs: [62] },
+  // Power slide switch OFF: firm mechanical slide-down clack
+  powerOff:  { vibrate: 22,           iosFollowUpMs: null },
+  // Horizontal 6-bank molded plastic thumbwheel tooth detent
+  wheel:     { vibrate: 7,            iosFollowUpMs: [0] },
+  // SYS menu adjustment step
+  sysStep:   { vibrate: 9,            iosFollowUpMs: null }
+};
+
+let iosProgrammaticSwitchLabel = null;
+const hapticTimers = [];
+
+function ensureIosProgrammaticSwitch() {
+  if (!IS_IOS || iosProgrammaticSwitchLabel || typeof document === 'undefined') return iosProgrammaticSwitchLabel;
+  const label = document.createElement('label');
+  label.setAttribute('aria-hidden', 'true');
+  label.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden;';
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.setAttribute('switch', '');
+  input.tabIndex = -1;
+  input.setAttribute('aria-hidden', 'true');
+  input.addEventListener('click', (e) => e.stopPropagation());
+  label.appendChild(input);
+  document.body.appendChild(label);
+  iosProgrammaticSwitchLabel = label;
+  return label;
+}
+
+function pulseIosProgrammaticSwitch() {
+  if (!IS_IOS || !state.haptics) return;
+  try {
+    const lbl = ensureIosProgrammaticSwitch();
+    if (lbl) lbl.click();
+  } catch (_) {}
+}
+
+function attachIosHapticOverlay(btn) {
+  if (!IS_IOS || !btn || btn.querySelector('.haptic-hit-layer')) return;
+  const label = document.createElement('label');
+  label.className = 'haptic-hit-layer';
+  label.setAttribute('aria-hidden', 'true');
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.setAttribute('switch', '');
+  input.tabIndex = -1;
+  input.setAttribute('aria-hidden', 'true');
+  input.className = 'haptic-switch-input';
+  // Prevent the label->input forwarded click from bubbling up and firing button onclick twice
+  input.addEventListener('click', (e) => e.stopPropagation());
+  label.appendChild(input);
+  btn.appendChild(label);
+}
+
+function attachIosBankWheelOverlays(rollerEl) {
+  if (!IS_IOS || !rollerEl || rollerEl.querySelector('.bank-haptic-grid')) return;
+  const grid = document.createElement('div');
+  grid.className = 'bank-haptic-grid';
+  grid.setAttribute('aria-hidden', 'true');
+  for (let i = 0; i < REALM_BANKS.length; i++) {
+    const seg = document.createElement('label');
+    seg.className = 'bank-haptic-seg';
+    seg.setAttribute('aria-hidden', 'true');
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.setAttribute('switch', '');
+    input.tabIndex = -1;
+    input.setAttribute('aria-hidden', 'true');
+    input.className = 'haptic-switch-input';
+    input.addEventListener('click', (e) => e.stopPropagation());
+    seg.appendChild(input);
+    grid.appendChild(seg);
+  }
+  rollerEl.appendChild(grid);
+}
+
+function syncHapticsClass() {
+  if (dom.html) dom.html.classList.toggle('haptics-off', !state.haptics);
+}
+
+function haptic(profileOrPattern = 'dpad', opts = {}) {
+  if (!state.haptics) return;
+  const prof = typeof profileOrPattern === 'string'
+    ? (HAPTIC_PROFILES[profileOrPattern] || HAPTIC_PROFILES.dpad)
+    : { vibrate: profileOrPattern, iosFollowUpMs: null };
+
+  // 1. Android / Web Vibration API — custom tactile waveform per button
   try {
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-      navigator.vibrate(ms);
+      navigator.vibrate(prof.vibrate);
     }
   } catch (_) {}
+
+  // 2. iOS 17.4–26.4 multi-pulse / drag detent follow-up (iOS 26.5+ uses direct-tap <label> overlay)
+  if (IS_IOS && prof.iosFollowUpMs && prof.iosFollowUpMs.length) {
+    while (hapticTimers.length) clearTimeout(hapticTimers.pop());
+    for (const delay of prof.iosFollowUpMs) {
+      // Skip delay 0 if the user just triggered a direct-tap <label> on this gesture
+      if (delay === 0 && opts.fromDirectTap) continue;
+      if (delay === 0) {
+        pulseIosProgrammaticSwitch();
+      } else {
+        const id = setTimeout(() => pulseIosProgrammaticSwitch(), delay);
+        hapticTimers.push(id);
+      }
+    }
+  }
 }
 
 // ============================================================================
@@ -245,8 +379,13 @@ function cycleSleepTimer() {
   audio.setSleepFadeRatio(1.0);
   renderOdometer();
   if (timerRemainingSec > 0) {
+    haptic('pillSleep');
+    audio.playUiClick('sleepStep');
     telemetry.recordSleepTimer();
     timerInterval = setInterval(tickSleepTimer, 1000);
+  } else {
+    haptic('sleepOff');
+    audio.playUiClick('pill');
   }
 }
 
@@ -560,13 +699,14 @@ function renderSysMainMenu() {
     { label: 'TONE LPF',   val: `◄ ${wStep.label} ►` },
     { label: 'DSP MODE',   val: `◄ ${state.quality === 'eco' ? 'ECO DSP' : 'STUDIO 48K'} ►` },
     { label: 'CLICKS',     val: `◄ ${state.uiClicks ? 'ON' : 'OFF'} ►` },
+    { label: 'HAPTICS',    val: `◄ ${state.haptics ? 'ON' : 'OFF'} ►` },
     { label: 'SHUFFLE',    val: `[ ${totalCombos} COMBOS · A ]` },
     { label: 'FAVORITES',  val: `[ ${state.favorites.length} SAVED · A ▸ ]` },
     { label: 'LIVE STATS', val: `[ ${liveTag} ]` },
     { label: 'RESET ALL',  val: '[ DEFAULTS · A ]' }
   ];
 
-  // Clean 8-row sliding window so all 10 SYS rows stay crisp with zero overflow on compact screens
+  // Clean 8-row sliding window so all 11 SYS rows stay crisp with zero overflow on compact screens
   const maxVis = 8;
   const start = Math.max(0, Math.min(sysCursor - (maxVis - 1), rows.length - maxVis));
   const visible = rows.slice(start, start + maxVis);
@@ -665,16 +805,23 @@ function handleSysAdjust(dir) {
     saveState();
     showSysToast(`MECHANICAL CLICKS: ${state.uiClicks ? 'ON' : 'OFF'}`);
   } else if (sysCursor === 6) {
-    shuffleCombo();
+    state.haptics = !state.haptics;
+    syncHapticsClass();
+    saveState();
+    if (state.haptics) haptic('btnA');
+    showSysToast(`TACTILE HAPTICS: ${state.haptics ? 'ON' : 'OFF'}`);
   } else if (sysCursor === 7) {
+    shuffleCombo();
+  } else if (sysCursor === 8) {
     setUiMode('sys-fav');
     return;
-  } else if (sysCursor === 8) {
+  } else if (sysCursor === 9) {
     setUiMode('sys-stats');
     return;
-  } else if (sysCursor === 9) {
+  } else if (sysCursor === 10) {
     state = createDefaultState();
     audio.uiClicksEnabled = state.uiClicks;
+    syncHapticsClass();
     audio.setQuality(state.quality);
     audio.setWarmthOffset(0);
     audio.tuneStation(currentStation());
@@ -690,10 +837,14 @@ function handleSysAdjust(dir) {
 function toggleFavoriteCurrent() {
   const stn = currentStation();
   const idx = state.favorites.indexOf(stn.num);
-  if (idx >= 0) state.favorites.splice(idx, 1);
-  else {
+  if (idx >= 0) {
+    state.favorites.splice(idx, 1);
+    haptic('favRemove');
+  } else {
     state.favorites.push(stn.num);
     state.favorites.sort((a, b) => a - b);
+    haptic('favAdd');
+    audio.playUiClick('favOn');
   }
   renderStationUI();
   saveState();
@@ -702,22 +853,23 @@ function toggleFavoriteCurrent() {
 // ============================================================================
 // PHYSICAL HARDWARE BUTTON & ROLLER BINDINGS
 // ============================================================================
-function bindTactileButton(el, soundType, hapticPattern = 10) {
+function bindTactileButton(el, soundType, hapticProfile = 'dpad', opts = {}) {
   if (!el) return;
+  attachIosHapticOverlay(el);
   let isDown = false;
   el.addEventListener('pointerdown', () => {
     isDown = true;
     el.classList.add('pressed');
-    haptic(hapticPattern);
+    if (hapticProfile) haptic(hapticProfile, { fromDirectTap: true });
     audio.ensureContext();
-    audio.playUiClick(soundType);
-    telemetry.recordClick();
+    if (soundType) audio.playUiClick(soundType);
+    if (!opts.skipClickMetric) telemetry.recordClick();
   });
   const onUp = () => {
     if (!isDown) return;
     isDown = false;
     el.classList.remove('pressed');
-    audio.playUiClick('release');
+    if (!opts.noReleaseSound) audio.playUiClick('release');
   };
   el.addEventListener('pointerup', onUp);
   el.addEventListener('pointercancel', () => {
@@ -733,20 +885,23 @@ function bindTactileButton(el, soundType, hapticPattern = 10) {
 }
 
 function bindHardwareControls() {
-  // Attach zero-latency tactile mechanical press/release sound & haptics to every button
-  bindTactileButton(dom.btnDpadUp,    'dpad', 10);
-  bindTactileButton(dom.btnDpadDown,  'dpad', 10);
-  bindTactileButton(dom.btnDpadLeft,  'dpad', 10);
-  bindTactileButton(dom.btnDpadRight, 'dpad', 10);
-  bindTactileButton(dom.btnGbA,       'btnA', 14);
-  bindTactileButton(dom.btnGbB,       'btnB', 11);
-  bindTactileButton(dom.btnSys,       'pill', 9);
-  bindTactileButton(dom.btnTimer,     'pill', 9);
+  // Attach zero-latency tactile mechanical press/release sound & per-button haptics
+  bindTactileButton(dom.btnDpadUp,    'dpad',    'dpad');
+  bindTactileButton(dom.btnDpadDown,  'dpad',    'dpad');
+  bindTactileButton(dom.btnDpadLeft,  'dpad',    'dpad');
+  bindTactileButton(dom.btnDpadRight, 'dpad',    'dpad');
+  bindTactileButton(dom.btnGbA,       'btnA',    'btnA');
+  bindTactileButton(dom.btnGbB,       'btnB',    'btnB');
+  bindTactileButton(dom.btnSys,       'pill',    'pillSys');
+  // START · SLEEP plays its own odometer-notch sound & haptic inside cycleSleepTimer()
+  bindTactileButton(dom.btnTimer,     null,      null, { noReleaseSound: false });
+  // Power slide switch plays heavy powerOn/powerOff latch sound & haptic inside click handler
+  bindTactileButton(dom.btnPlay,      null,      null, { skipClickMetric: true, noReleaseSound: true });
 
   // 1. Top Hardware Power / Play Slide Switch (Heavy clack + subtle warm boot chime on ON!)
   dom.btnPlay.addEventListener('click', async () => {
     const turningOn = !audio.isPlaying;
-    haptic(turningOn ? [14, 24, 12] : 16);
+    haptic(turningOn ? 'powerOn' : 'powerOff', { fromDirectTap: true });
     audio.ensureContext();
     await audio.togglePlay();
     audio.playUiClick(turningOn ? 'powerOn' : 'powerOff');
@@ -756,8 +911,11 @@ function bindHardwareControls() {
   });
 
   // 2. Game Boy Horizontal 6-Bank Plastic Thumbwheel directly under LCD
+  attachIosBankWheelOverlays(dom.bankRoller);
   let wheelDragActive = false;
-  const updateBankFromX = (clientX, liveRoll = false) => {
+  let wheelStartX = 0;
+  let wheelCaptured = false;
+  const updateBankFromX = (clientX, liveRoll = false, fromDirectTap = false) => {
     const rect = dom.bankRoller.getBoundingClientRect();
     const relX = Math.max(0, Math.min(rect.width, clientX - rect.left));
     const norm = Math.max(0, Math.min(0.9999, relX / rect.width));
@@ -767,26 +925,34 @@ function bindHardwareControls() {
     }
     const bIdx = Math.floor(norm * REALM_BANKS.length);
     if (bIdx !== currentBankIndex()) {
-      haptic(9);
+      haptic('wheel', { fromDirectTap });
       if (uiMode !== 'live') setUiMode('live');
       jumpToBank(bIdx, true);
     }
   };
 
   dom.bankRoller.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
+    // Note: CSS touch-action: none handles scroll prevention without calling preventDefault(),
+    // allowing direct taps on the 6 iOS Taptic switch segments to fire native hardware haptics.
     wheelDragActive = true;
-    dom.bankRoller.setPointerCapture(e.pointerId);
+    wheelStartX = e.clientX;
+    wheelCaptured = false;
     audio.ensureContext();
-    updateBankFromX(e.clientX, false);
+    updateBankFromX(e.clientX, false, true);
   });
   dom.bankRoller.addEventListener('pointermove', (e) => {
-    if (wheelDragActive && dom.bankRoller.hasPointerCapture(e.pointerId)) {
-      updateBankFromX(e.clientX, true);
+    if (!wheelDragActive) return;
+    if (!wheelCaptured && Math.abs(e.clientX - wheelStartX) > 4) {
+      wheelCaptured = true;
+      try { dom.bankRoller.setPointerCapture(e.pointerId); } catch (_) {}
+    }
+    if (wheelCaptured) {
+      updateBankFromX(e.clientX, true, false);
     }
   });
   const endWheelDrag = () => {
     wheelDragActive = false;
+    wheelCaptured = false;
     if (dom.bankRollerRibs) {
       dom.bankRollerRibs.style.transition = '';
       dom.bankRollerRibs.style.backgroundPosition = `${currentBankIndex() * 28}px 0`;
@@ -796,7 +962,7 @@ function bindHardwareControls() {
   dom.bankRoller.addEventListener('pointercancel', endWheelDrag);
   dom.bankRoller.addEventListener('wheel', (e) => {
     e.preventDefault();
-    haptic(8);
+    haptic('wheel');
     if (uiMode !== 'live') setUiMode('live');
     jumpToBank(currentBankIndex() + (e.deltaY > 0 ? 1 : -1), true);
   }, { passive: false });
@@ -1064,6 +1230,8 @@ function initMediaAndSw() {
 function init() {
   initOdometer();
   audio.uiClicksEnabled = state.uiClicks;
+  syncHapticsClass();
+  ensureIosProgrammaticSwitch();
   audio.setQuality(state.quality);
   audio.setWarmthOffset(state.warmthOffset);
   audio.tuneStation(currentStation());

@@ -1673,6 +1673,7 @@ body {
 
 .gb-round-btn {
   appearance: none;
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1768,6 +1769,7 @@ body {
 
 .gb-pill {
   appearance: none;
+  position: relative;
   display: block;
   width: 52px;
   height: 15px;
@@ -1789,6 +1791,71 @@ body {
 .gb-pill.pressed {
   transform: translateY(1.5px);
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.78);
+}
+
+/* Tactile press feedback on Power Slide Switch thumb */
+.hw-slide-switch.pressed .sw-thumb {
+  transform: scale(0.95);
+}
+
+/* ============================================================================
+   iOS TAPTIC ENGINE DIRECT-TAP SWITCH OVERLAYS (iOS 17.4–27+)
+   Transparent <label> linked to native <input type="checkbox" switch> so every
+   direct finger tap fires real iPhone hardware Taptic feedback cleanly.
+   ============================================================================ */
+.haptic-hit-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  border-radius: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.gb-pill > .haptic-hit-layer {
+  inset: -7px -5px;
+}
+
+.haptic-switch-input {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.bank-haptic-grid {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  touch-action: none;
+}
+
+.bank-haptic-seg {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: ew-resize;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html.haptics-off .haptic-hit-layer,
+html.haptics-off .bank-haptic-grid {
+  display: none !important;
 }
 
 .gb-pill[aria-pressed="true"] {

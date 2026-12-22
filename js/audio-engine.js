@@ -552,7 +552,7 @@ export class AetherStationEngine {
     this.analyser.smoothingTimeConstant = 0.84;
 
     this.uiGain = ctx.createGain();
-    this.uiGain.gain.value = 0.24;
+    this.uiGain.gain.value = 0.29;
     this.uiGain.connect(ctx.destination);
 
     this.envBus.connect(this.envFilter);
@@ -3312,7 +3312,7 @@ export class AetherStationEngine {
     }
 
     // 4. Elastomeric rubber SELECT / START pill squish-click
-    if (type === 'pill') {
+    if (type === 'pill' || type === 'sleepStep') {
       const body = ctx.createOscillator();
       body.type = 'sine';
       body.frequency.setValueAtTime(175, now);
@@ -3334,6 +3334,40 @@ export class AetherStationEngine {
       tEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.008);
       tap.connect(bp); bp.connect(tEnv); tEnv.connect(this.uiGain);
       tap.start(now); tap.stop(now + 0.011);
+
+      // Extra mechanical odometer drum gear-notch when stepping the sleep timer
+      if (type === 'sleepStep') {
+        const t2 = now + 0.022;
+        const notch = ctx.createOscillator();
+        notch.type = 'triangle';
+        notch.frequency.setValueAtTime(2200, t2);
+        notch.frequency.exponentialRampToValueAtTime(640, t2 + 0.011);
+        const nEnv = ctx.createGain();
+        nEnv.gain.setValueAtTime(0.24, t2);
+        nEnv.gain.exponentialRampToValueAtTime(0.0001, t2 + 0.013);
+        notch.connect(nEnv); nEnv.connect(this.uiGain);
+        notch.start(t2); notch.stop(t2 + 0.016);
+      }
+      return;
+    }
+
+    // 4b. Warm star confirmation sparkle when saving a favorite station with B
+    if (type === 'favOn') {
+      const notes = [
+        { freq: 1174.66, t: now + 0.012, dur: 0.065, gain: 0.11 },
+        { freq: 1567.98, t: now + 0.062, dur: 0.125, gain: 0.12 }
+      ];
+      notes.forEach((n) => {
+        const o = ctx.createOscillator();
+        o.type = 'sine';
+        o.frequency.value = n.freq;
+        const e = ctx.createGain();
+        e.gain.setValueAtTime(0.0001, n.t);
+        e.gain.linearRampToValueAtTime(n.gain, n.t + 0.006);
+        e.gain.exponentialRampToValueAtTime(0.0001, n.t + n.dur);
+        o.connect(e); e.connect(this.uiGain);
+        o.start(n.t); o.stop(n.t + n.dur + 0.015);
+      });
       return;
     }
 
