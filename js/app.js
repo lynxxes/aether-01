@@ -15,7 +15,7 @@ import {
   AetherStationEngine,
   filterPercentToHz,
   formatHz
-} from './audio-engine.js?v=25';
+} from './audio-engine.js?v=26';
 import { STATION_PIXEL_ART } from './pixel-art.js';
 import { AetherTelemetry, getTelemetryBaseUrl } from './telemetry.js';
 

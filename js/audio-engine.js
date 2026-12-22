@@ -958,7 +958,7 @@ export class AetherStationEngine {
       this.lastScheduledBeat = -1;
       // 4. Kick the UTC-synced music & drum scheduler immediately so the new station starts right away
       if (this.isPlaying) {
-        this._musicTick();
+        this._schedulerTick();
       }
     } else {
       this._applyStationWarmth(false);
