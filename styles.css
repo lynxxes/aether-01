@@ -1877,6 +1877,25 @@ html.haptics-off .bank-haptic-grid {
   white-space: nowrap;
 }
 
+/* Subtle Manufacturer Silkscreen Casing Stamp (Bottom-Left, across from Speaker) */
+.casing-verse-stamp {
+  position: absolute;
+  left: 4px;
+  bottom: 18px;
+  font-size: 7px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--silk-sub);
+  text-shadow: var(--silk-shadow);
+  opacity: 0.78;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 /* Bigger Playful Rounded Oval Stadium Speaker Grilles in Bottom-Right Corner */
 .gb-speaker-corner {
   position: absolute;
@@ -1949,6 +1968,7 @@ html.haptics-off .bank-haptic-grid {
   .gb-bottom-deck { padding-top: 6px; min-height: 60px; }
   .pill-pair { gap: 16px; }
   .gb-pill { width: 46px; height: 13px; }
+  .casing-verse-stamp { bottom: 14px; }
   .speaker-grille-oval { gap: 6.5px; padding: 4px; }
   .speaker-grille-oval span { width: 8px; }
   .speaker-grille-oval span:nth-child(1),
@@ -2014,6 +2034,7 @@ html.haptics-off .bank-haptic-grid {
   .pill-pair { gap: 32px; }
   .gb-pill { width: 66px; height: 19px; border-radius: 12px; }
   .pill-lbl { font-size: 9px; }
+  .casing-verse-stamp { bottom: 26px; font-size: 9px; }
   .speaker-grille-oval { gap: 11px; padding: 10px; }
   .speaker-grille-oval span { width: 12px; }
   .speaker-grille-oval span:nth-child(1),
@@ -2108,6 +2129,14 @@ html.haptics-off .bank-haptic-grid {
     z-index: 2;
   }
 
+  .casing-verse-stamp {
+    position: absolute;
+    left: calc(max(18px, env(safe-area-inset-left)) + 6px);
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+    font-size: clamp(7.5px, 0.9vw, 9.5px);
+    z-index: 2;
+  }
+
   /* Default iPad / Tablet Landscape sizing (>= 600px tall) */
   .brand-main { font-size: clamp(16px, 2.2vw, 22px); }
   .brand-sub { font-size: clamp(7.5px, 0.9vw, 9.5px); }
@@ -2181,6 +2210,11 @@ html.haptics-off .bank-haptic-grid {
   .brand-stack { flex-direction: row; align-items: baseline; gap: 10px; }
   .brand-main { font-size: 13.5px; }
   .brand-sub { font-size: 7px; }
+  .casing-verse-stamp {
+    left: calc(env(safe-area-inset-left, 0px) + 18px);
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+    font-size: 7px;
+  }
   .led-jewel { width: 8px; height: 8px; }
   .sw-label { font-size: 7px; }
   .hw-slide-switch { width: 52px; height: 20px; padding: 2px; border-radius: 10px; }
