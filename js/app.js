@@ -1017,11 +1017,12 @@ function updateMediaSession() {
       : (generateMediaArt() ? [{ src: generateMediaArt(), sizes: '256x256', type: 'image/png' }] : []);
     navigator.mediaSession.metadata = new MediaMetadata({
       title: `STN ${stn.code} • ${stn.name}`,
-      artist: 'AETHER-01 // HANDHELD REALM RADIO',
+      artist: 'AETHER-01 // LIVE RADIO',
       album: stn.scene,
       artwork
     });
     navigator.mediaSession.playbackState = audio.isPlaying ? 'playing' : 'paused';
+    audio.applyLiveMediaPosition();
   } catch (_) {}
 }
 
@@ -1039,6 +1040,10 @@ function initMediaAndSw() {
       navigator.mediaSession.setActionHandler('stop', () => { audio.pause(); syncTransportUI(); telemetry.recordTransport(false); });
       navigator.mediaSession.setActionHandler('previoustrack', () => tuneToIndex(state.stationIndex - 1, false));
       navigator.mediaSession.setActionHandler('nexttrack', () => tuneToIndex(state.stationIndex + 1, false));
+      // Clear seek actions so iOS Lock Screen & CarPlay show a pure LIVE radio indicator
+      navigator.mediaSession.setActionHandler('seekto', null);
+      navigator.mediaSession.setActionHandler('seekbackward', null);
+      navigator.mediaSession.setActionHandler('seekforward', null);
     } catch (_) {}
   }
 

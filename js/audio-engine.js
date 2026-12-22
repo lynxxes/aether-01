@@ -293,10 +293,28 @@ export class AetherStationEngine {
     } catch (_) {}
   }
 
+  applyLiveMediaPosition() {
+    try {
+      if (typeof navigator === 'undefined' || !('mediaSession' in navigator) || typeof navigator.mediaSession.setPositionState !== 'function') {
+        return;
+      }
+      // W3C Media Session & Safari 15+ / Chrome 81+: duration: Infinity marks an endless
+      // LIVE broadcast so iOS Lock Screen, CarPlay, and Android show LIVE instead of a timer.
+      navigator.mediaSession.setPositionState({
+        duration: Infinity,
+        playbackRate: 1.0,
+        position: 0
+      });
+    } catch (_) {
+      // Fallback for older browsers that reject Infinity: clear finite duration scrubber
+      try { navigator.mediaSession.setPositionState(); } catch (__) {}
+    }
+  }
+
   _ensureIosPlaybackAnchor() {
     if (this.iosAudioEl || typeof document === 'undefined') return this.iosAudioEl;
     try {
-      this.iosSilentUrl = createSilentWavUrl(30);
+      this.iosSilentUrl = createSilentWavUrl(120);
       const el = document.createElement('audio');
       el.setAttribute('playsinline', '');
       el.setAttribute('webkit-playsinline', '');
@@ -311,6 +329,15 @@ export class AetherStationEngine {
       el.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0.001;pointer-events:none;';
       if (document.body) document.body.appendChild(el);
 
+      // Re-assert LIVE (Infinity) position state whenever the silent anchor loads, starts, or loops
+      const assertLive = () => {
+        if (this.isPlaying) this.applyLiveMediaPosition();
+      };
+      el.addEventListener('loadedmetadata', assertLive);
+      el.addEventListener('durationchange', assertLive);
+      el.addEventListener('playing', assertLive);
+      el.addEventListener('seeked', assertLive);
+
       // Defensive restart if loop ever hiccups while playing
       el.addEventListener('ended', () => {
         if (this.isPlaying) {
@@ -318,11 +345,12 @@ export class AetherStationEngine {
             el.currentTime = 0;
             const p = el.play();
             if (p && typeof p.catch === 'function') p.catch(() => {});
+            this.applyLiveMediaPosition();
           } catch (_) {}
         }
       });
 
-      // Sync with Lock Screen / AirPods / OS audio interruptions
+      // Sync with Lock Screen / AirPods / CarPlay / OS audio interruptions
       el.addEventListener('pause', () => {
         if (this._suppressAnchorEvents || !this.isPlaying) return;
         this.pause();
@@ -352,9 +380,12 @@ export class AetherStationEngine {
         this._suppressAnchorEvents = true;
         const p = el.play();
         if (p && typeof p.catch === 'function') {
-          p.catch(() => {}).finally(() => { this._suppressAnchorEvents = false; });
+          p.then(() => {
+            if (this.isPlaying) this.applyLiveMediaPosition();
+          }).catch(() => {}).finally(() => { this._suppressAnchorEvents = false; });
         } else {
           this._suppressAnchorEvents = false;
+          if (this.isPlaying) this.applyLiveMediaPosition();
         }
       } catch (_) {
         this._suppressAnchorEvents = false;
@@ -393,6 +424,7 @@ export class AetherStationEngine {
     if (this.ctx && (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted')) {
       this.ctx.resume().catch(() => {});
     }
+    this.applyLiveMediaPosition();
   }
 
   _bindLifecycleGuards() {
@@ -1933,6 +1965,12 @@ export class AetherStationEngine {
     if (typeof this.onBackgroundTick === 'function' && wallNow - this._lastBgCallbackMs >= 950) {
       this._lastBgCallbackMs = wallNow;
       try { this.onBackgroundTick(); } catch (_) {}
+    }
+
+    // 2b. Re-assert LIVE broadcast Media Session state every 4s (keeps CarPlay / Bluetooth locked to LIVE)
+    if (!this._lastLivePosMs || wallNow - this._lastLivePosMs >= 4000) {
+      this._lastLivePosMs = wallNow;
+      this.applyLiveMediaPosition();
     }
 
     // 3. Schedule UTC-synced music bars & beats with generous lock-screen lookahead

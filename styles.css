@@ -762,8 +762,6 @@ body {
     inset 0 2px 3px var(--edge-hi),
     inset 0 -8px 18px rgba(0, 0, 0, 0.28);
   overflow: hidden;
-  isolation: isolate;
-  transition: background 0.25s ease, color 0.22s ease;
 }
 
 /* Keep all interactive handheld sections cleanly above the texture & PCB layers */
@@ -774,16 +772,23 @@ body {
   z-index: 2;
 }
 
-/* Soft Injection-Molded Matte Pebble-Grain Texture Overlay */
+/* Soft Injection-Molded Matte Pebble-Grain Texture Overlay
+   Uses a pre-baked static raster PNG (zero SVG feTurbulence / zero mix-blend-mode)
+   on a dedicated composited layer so iOS/WebKit never drops or flashes the shell texture. */
 .shell-grain-overlay {
   position: absolute;
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  opacity: var(--grain-opacity);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='0.72'/%3E%3C/svg%3E");
-  background-size: 140px 140px;
-  mix-blend-mode: overlay;
+  opacity: calc(var(--grain-opacity) * 1.45);
+  background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABABAMAAABYR2ztAAAAD1BMVEWAgID///////8AAAAAAAASx6iFAAAABXRSTlMAJkwsWGIzMJ8AAATOSURBVHjaHZTBtSUhCEShMQAQA9D2BQBiANqaf0xz/mzZUEXdAjROnprb8ygfVSDU1w+D02Zuvw1H8dGxsajYCE+KG3YpYwq7oyrU9JvOp+34ZhA6g/jUPpPHbtYacBmtbhrMFHV6qm5RjWwfdKMYoCGldKm8699c/KcPh5/LY7UfCczCEy0E7yA3jnoN4mwJgo0PAex4PiTzEvpb4FsftMGkLc0M1QFgHQ1fFzvFz37nddlaaabHT2hZsOE87acyAOg4/rZ/M+SLbkcv2wS0sHUSr9Fow5wPaZ0TNm3OgOcH006E16X0pFa4WzbFGLonin1vgxOjde+oZzjF8UD0K1e4ucNdCE3hHpqHVIPEBMSQIXtk2zuOQLr3TdAkKoTCWuxMAghnyL48DuBT+jIShitGDV8azyNuBl18LgBkFgnBhsUMsjwXsO+Y4ZHOn01mECWyIua9jMbwiTxdYMY5PTFw3BJcfOFiDexm3jtBBHdJGStwS28C0x+uNSwHPLQZOSljS0cElA+JjmYPqxaaGDHtTJkBZooO3yk0sH6VOPcUQDvwWcEziKEpA0mJBpdWB8T4Cy7G6F5/A8UAL0w+Yr2pODvps89XBzjPDTKZFgDTSsuT8JivB0OZ4o20FAVpkBHUiSxr2rkOuTcsTMgnwkNiL3TomFS4ApTliMoLTh6A5tJCBDcsfWPA19F/cX8Y+KL2xGSsOSQ/cFagquYwWsY/cCz6OvwB7QCzAeGL1CYFBDc0rrQbr3bKFRKpAvveNm4xlYOWl0KLnM6si6knGwXOQH8lY1rf/Am4zKfBEFJ/e3DPANte0vI84QyBZ+pZO21kpUdlTHhAzlY+7tIpoAV9LoPCdltkf9LWncnMR8aF7/TJMDs3Bhm5PPYA2Z5GYzD4U3SuzgnvpO4PpRZPAEc0Ld+a12wDtOECmwVFp7u1ACT5mWVoL0cPU9d5+A1d0Qs7DtAfe3ByrwDBwovbLhP5lIIyzgMWQpICXVOxFoiAkXcuInn2BgZLfb40kbxHpy9W2bG2UU8aYR2AN80KN3DrWmY9JtWZrx8pqicMfHuZ4R/Q1QgE0PKd7JDXnewlgJ9AG0UxRZjpkWvvJVoNLs9KP0Bu4L/YTV/JfMzsY8CyQe6SsgjWA7CsFYbuq7zOd/8MPgd9TWka1B/4a3vzj1g1uWp0Vg/DMb6SGb4QyiCApeuwm2P8F16nTDuCDmyRa3+H8qd/nWC4BDkrpkRUcQMXNSy87e9JLCbFPqMf2zvRKVbhqwkV109wcgY/f7tA5VelJMlU4EzmkmaxkZzRteADT/F7kirRWWDUeprF30xNdRoRBQ7EAmfnVRzWLlimU37sqk+qUZ/Jsnu1wNQI4PXtg+pcEm0/4YKr50XnWtgUh4icON1eq6e5IY/wqQBj+jZvkiEapg7V/7BPhqN1WzSBDoLK3wWjSE6d8Lh+leo5HdF7/hSrZSkIQ2s/z1ra2EVp+m5g6CRSUPxJ0LIkEHTD6muDpvN4AnEtB0CWw/S0fioAa0vx8wbe97OCD2bEWjqINJA5SsPuwhmeqVdNrPfpi0TBzFfqUhJYaNH4flczP44WbcRwMPuCl1nTnWKpGrbA4/e2X9MCDUIqCSJ+47kZi/ti7bNe9aBSB/4DMX75IiXXJSMAAAAASUVORK5CYII=");
+  background-size: 64px 64px;
+  background-repeat: repeat;
+  transform: translateZ(0);
+  -webkit-transform: translateZ(0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  contain: strict;
 }
 
 /* Translucent Shell Internal PCB, Copper Traces, DSP Chip & Rounded Speaker Coil (Zero Screws) */
@@ -797,7 +802,11 @@ body {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 390 844' preserveAspectRatio='xMidYMid slice'%3E%3Crect width='390' height='844' fill='%23162421' fill-opacity='0.44'/%3E%3C!-- Soft rounded internal shell rim --%3E%3Crect x='14' y='14' width='362' height='816' rx='30' stroke='%23ffffff' stroke-opacity='0.14' stroke-width='2' fill='none'/%3E%3C!-- PCB copper bus traces --%3E%3Cg stroke='%23e8c476' stroke-opacity='0.26' stroke-width='2.2' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M95 565 L95 495 L165 495 L165 400'/%3E%3Cpath d='M108 565 L108 505 L178 505 L178 400'/%3E%3Cpath d='M121 565 L121 515 L191 515 L191 400'/%3E%3Cpath d='M242 595 L242 520 L215 520 L215 400'/%3E%3Cpath d='M316 560 L316 508 L228 508 L228 400'/%3E%3Cpath d='M165 695 L165 630 L195 630 L195 560'/%3E%3Cpath d='M225 695 L225 630 L205 630 L205 560'/%3E%3Cpath d='M324 762 L270 762 L270 650 L238 650'/%3E%3C/g%3E%3C!-- Ribbon cable flex strip under LCD --%3E%3Crect x='158' y='340' width='74' height='74' rx='6' fill='%23b57232' fill-opacity='0.28' stroke='%23f5c878' stroke-opacity='0.3'/%3E%3C!-- Central AETHER DSP IC Chip --%3E%3Crect x='144' y='524' width='86' height='76' rx='10' fill='%23101218' fill-opacity='0.52' stroke='%23d8dce8' stroke-opacity='0.26' stroke-width='1.5'/%3E%3Ctext x='187' y='560' text-anchor='middle' font-family='monospace' font-size='9' fill='%23ffffff' fill-opacity='0.34' font-weight='bold'%3EAETHER-DSP%3C/text%3E%3Ctext x='187' y='574' text-anchor='middle' font-family='monospace' font-size='7' fill='%23ffffff' fill-opacity='0.24'%3E48KHZ-UTC%3C/text%3E%3C!-- Gold contact test pads --%3E%3Cg fill='%23f2ca74' fill-opacity='0.34'%3E%3Ccircle cx='56' cy='484' r='4.5'/%3E%3Ccircle cx='72' cy='484' r='4.5'/%3E%3Ccircle cx='336' cy='484' r='4.5'/%3E%3Ccircle cx='144' cy='648' r='4'/%3E%3Ccircle cx='160' cy='648' r='4'/%3E%3Ccircle cx='248' cy='668' r='4.5'/%3E%3Ccircle cx='264' cy='668' r='4.5'/%3E%3C/g%3E%3C!-- Larger rounded speaker coil behind bottom-right corner grille --%3E%3Ccircle cx='324' cy='762' r='44' fill='%2312141a' fill-opacity='0.44' stroke='%23d8c49a' stroke-opacity='0.3' stroke-width='2'/%3E%3Ccircle cx='324' cy='762' r='19' fill='%23c49e52' fill-opacity='0.28'/%3E%3C/svg%3E");
   background-size: cover;
   background-position: center;
-  transition: opacity 0.25s ease;
+  transform: translateZ(0);
+  -webkit-transform: translateZ(0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  contain: strict;
 }
 
 .micro-silk {
@@ -1466,6 +1475,9 @@ body {
   left: 0;
   width: 100%;
   transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 .odo-digit {
@@ -1556,7 +1568,10 @@ body {
     inset 0 2px 1px rgba(255, 255, 255, 0.22),
     inset 0 -2px 4px rgba(0, 0, 0, 0.45),
     0 4px 7px rgba(0, 0, 0, 0.65);
-  transition: transform 0.045s ease, box-shadow 0.045s ease, filter 0.045s ease;
+  transition: transform 0.045s ease, box-shadow 0.045s ease;
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 /* Soft Molded Grip Ridges on Every Arm of the Cross D-Pad */
@@ -1678,6 +1693,9 @@ body {
     0 5px 7px rgba(0, 0, 0, 0.72),
     0 1px 1px rgba(0, 0, 0, 0.85);
   transition: transform 0.045s ease, box-shadow 0.045s ease;
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 .gb-round-btn:active,
@@ -1761,6 +1779,9 @@ body {
     inset 0 -2px 3px rgba(0, 0, 0, 0.48),
     0 2px 3px rgba(0, 0, 0, 0.65);
   transition: transform 0.05s ease, box-shadow 0.08s ease;
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 .gb-pill:active,
