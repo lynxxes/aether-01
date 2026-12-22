@@ -1,49 +1,44 @@
 // ============================================================================
-// AETHER-01 // RETRO HANDHELD CONTROLLER, IN-LCD SYS OS & 144 HARDWARE COMBOS
+// AETHER-01 // GAME BOY × AA-2400 × FOLIO-01 LIVE 50-STATION RADIO CONTROLLER
 // ============================================================================
 
 import {
   CHASSIS_THEMES,
   LCD_THEMES,
-  CHANNEL_MODES,
-  MUSIC_BANKS,
-  MUSIC_KEYS,
-  MUSIC_DRIFTS,
+  REALM_BANKS,
   TIMER_STEPS,
-  BUILTIN_PRESETS
+  STATIONS
 } from './presets.js';
 import {
-  AetherAudioEngine,
+  AetherStationEngine,
   filterPercentToHz,
   formatHz
 } from './audio-engine.js';
 
-const STORAGE_KEY = 'aether01_handheld_v2';
+const STORAGE_KEY = 'aether01_radio50_v3';
 const ODO_DIGIT_PX = 16;
+const WARMTH_STEPS = [
+  { offset: -20, label: 'DARK (-20)' },
+  { offset: -10, label: 'WARM (-10)' },
+  { offset: 0,   label: 'NORMAL (0)' },
+  { offset: 10,  label: 'CRISP (+10)' },
+  { offset: 20,  label: 'OPEN (+20)' }
+];
 
-const audio = new AetherAudioEngine();
+const audio = new AetherStationEngine();
 
 // ============================================================================
 // APPLICATION STATE
 // ============================================================================
-function cloneObj(o) {
-  return JSON.parse(JSON.stringify(o));
-}
-
 function createDefaultState() {
-  const first = cloneObj(BUILTIN_PRESETS[0]);
   return {
-    chassis: 'obsidian',  // 1 of 12 CHASSIS_THEMES
-    lcd: 'sage-lcd',      // 1 of 12 LCD_THEMES
-    quality: 'studio',    // 'studio' | 'eco'
+    chassis: 'obsidian',
+    lcd: 'sage-lcd',
+    stationIndex: 0, // 0..49 (STN 001..050)
+    warmthOffset: 0,
+    quality: 'studio',
     uiClicks: true,
-    presetIndex: 0,
-    patchName: first.name,
-    isCustomModified: false,
-    channels: first.channels,
-    music: first.music,
-    filter: first.filter,
-    customMixes: []
+    favorites: [1, 2, 10, 19] // Pre-seeded iconic realms: Keeping Watch, By The Hearth, City Lo-Fi, City 8-Bit
   };
 }
 
@@ -52,17 +47,14 @@ function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return def;
-    const parsed = JSON.parse(raw);
-    const validChassis = CHASSIS_THEMES.some((t) => t.id === parsed.chassis) ? parsed.chassis : def.chassis;
-    const validLcd = LCD_THEMES.some((t) => t.id === parsed.lcd) ? parsed.lcd : def.lcd;
+    const p = JSON.parse(raw);
     return {
       ...def,
-      ...parsed,
-      chassis: validChassis,
-      lcd: validLcd,
-      channels: { ...def.channels, ...(parsed.channels || {}) },
-      music: { ...def.music, ...(parsed.music || {}) },
-      customMixes: Array.isArray(parsed.customMixes) ? parsed.customMixes : []
+      ...p,
+      chassis: CHASSIS_THEMES.some((t) => t.id === p.chassis) ? p.chassis : def.chassis,
+      lcd: LCD_THEMES.some((t) => t.id === p.lcd) ? p.lcd : def.lcd,
+      stationIndex: Math.max(0, Math.min(STATIONS.length - 1, Number(p.stationIndex) || 0)),
+      favorites: Array.isArray(p.favorites) ? p.favorites : def.favorites
     };
   } catch (_) {
     return def;
@@ -71,9 +63,6 @@ function loadState() {
 
 let state = loadState();
 let sysOpen = false;
-let activeSysTab = 'chassis';
-
-// Sleep timer runtime state
 let timerStepIdx = 0;
 let timerRemainingSec = 0;
 let timerInterval = null;
@@ -82,6 +71,10 @@ function saveState() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch (_) {}
+}
+
+function currentStation() {
+  return STATIONS[state.stationIndex] || STATIONS[0];
 }
 
 // ============================================================================
@@ -95,23 +88,21 @@ const dom = {
   ledPwr: $('led-pwr'),
   sigBars: $('sig-bars'),
 
-  // LCD Views
+  // LCD Live View
   lcdViewLive: $('lcd-view-live'),
   lcdViewSys: $('lcd-view-sys'),
-  lcdPresetTag: $('lcd-preset-tag'),
-  lcdComboTag: $('lcd-combo-tag'),
-  lcdSleep: $('lcd-sleep'),
+  lcdStnNum: $('lcd-stn-num'),
   lcdPatch: $('lcd-patch'),
-  lcdKeyBpm: $('lcd-key-bpm'),
+  lcdFavStar: $('lcd-fav-star'),
+  lcdLivePill: $('lcd-live-pill'),
+  lcdScene: $('lcd-scene'),
   lcdScope: $('lcd-scope'),
-  lcdFilterHz: $('lcd-filter-hz'),
-  lcdStatus: $('lcd-engine-status'),
-  lcdLayers: $('lcd-layers'),
-  telNoise: $('tel-noise'),
-  telRain: $('tel-rain'),
-  telNature: $('tel-nature'),
-  telHearth: $('tel-hearth'),
-  telMusic: $('tel-music'),
+  lcdStyleBadge: $('lcd-style-badge'),
+  lcdSleep: $('lcd-sleep'),
+  lcdTunerCursor: $('lcd-tuner-cursor'),
+  lcdSyncStatus: $('lcd-sync-status'),
+  lcdComboMini: $('lcd-combo-mini'),
+  lcdBankSpans: Array.from(document.querySelectorAll('[data-lcd-bank]')),
 
   // In-LCD SYS OS
   btnSys: $('btn-sys'),
@@ -120,51 +111,40 @@ const dom = {
   sysPanes: {
     chassis: $('sys-pane-chassis'),
     screen: $('sys-pane-screen'),
-    dsp: $('sys-pane-dsp'),
-    mem: $('sys-pane-mem')
+    audio: $('sys-pane-audio'),
+    fav: $('sys-pane-fav')
   },
   chassisGrid: $('chassis-grid'),
   lcdGrid: $('lcd-grid'),
+  rowWarmth: $('row-warmth'),
+  valWarmth: $('val-warmth'),
   rowDspQuality: $('row-dsp-quality'),
   valDspQuality: $('val-dsp-quality'),
   rowUiClicks: $('row-ui-clicks'),
   valUiClicks: $('val-ui-clicks'),
-  rowComboShuffle: $('row-combo-shuffle'),
   rowResetAll: $('row-reset-all'),
-  customMixName: $('custom-mix-name'),
-  btnSaveMix: $('btn-save-mix'),
-  btnExportJson: $('btn-export-json'),
-  btnImportJson: $('btn-import-json'),
-  sysSavedList: $('sys-saved-list'),
-  sysIoBox: $('sys-io-box'),
-  sysIoArea: $('sys-io-area'),
-  btnApplyImport: $('btn-apply-import'),
-  btnCancelImport: $('btn-cancel-import'),
+  sysFavList: $('sys-fav-list'),
   sysToast: $('sys-toast'),
 
-  // Music Deck
-  musicBay: $('music-bay'),
-  btnMusicEng: $('btn-music-eng'),
-  ledMusicEng: $('led-music-eng'),
-  btnMusicKey: $('btn-music-key'),
-  valMusicKey: $('val-music-key'),
-  btnMusicDrift: $('btn-music-drift'),
-  valMusicDrift: $('val-music-drift'),
-  bankPads: Array.from(document.querySelectorAll('.hw-sq-pad')),
-  trackMusic: $('track-music'),
-  fillMusic: $('fill-music'),
-  capMusic: $('cap-music'),
-  valMusicLvl: $('val-music-lvl'),
+  // Zone 3: 6 Realm Bank Pads + Vertical Scan Roller
+  realmPads: Array.from(document.querySelectorAll('.realm-pad')),
+  scanRoller: $('scan-roller'),
+  scanNeedle: $('scan-needle'),
+  scanCurNum: $('scan-cur-num'),
 
-  // Tuner & Transport Deck
-  btnPresetPrev: $('btn-preset-prev'),
-  btnPresetNext: $('btn-preset-next'),
-  btnRandMix: $('btn-rand-mix'),
-  btnRandCombo: $('btn-rand-combo'),
-  dial: $('master-filter-dial'),
+  // Zone 4: Game Boy D-Pad + Rotary Tuner + B/A Buttons
+  btnDpadUp: $('btn-dpad-up'),
+  btnDpadDown: $('btn-dpad-down'),
+  btnDpadLeft: $('btn-dpad-left'),
+  btnDpadRight: $('btn-dpad-right'),
+  dial: $('station-dial'),
   dialCap: $('dial-cap'),
-  btnDialReset: $('btn-dial-reset'),
-  dialCenterLabel: $('dial-center-label'),
+  btnDialOk: $('btn-dial-ok'),
+  dialOkLabel: $('dial-ok-label'),
+  btnGbB: $('btn-gb-b'),
+  btnGbA: $('btn-gb-a'),
+
+  // Zone 5: Transport & Odometer
   btnPlay: $('btn-play'),
   playIcon: $('play-icon'),
   playLabel: $('play-label'),
@@ -174,7 +154,7 @@ const dom = {
 };
 
 // ============================================================================
-// MECHANICAL ROLLING ODOMETER (00:00 .. 99:00)
+// MECHANICAL ROLLING ODOMETER
 // ============================================================================
 function initOdometer() {
   for (const drum of dom.odoDrums) {
@@ -190,12 +170,11 @@ function initOdometer() {
   renderOdometer(0);
 }
 
-function renderOdometer(totalSeconds) {
-  const clamped = Math.max(0, Math.min(99 * 60 + 59, Math.floor(totalSeconds)));
+function renderOdometer(totalSec) {
+  const clamped = Math.max(0, Math.min(5999, Math.floor(totalSec)));
   const mins = Math.floor(clamped / 60);
   const secs = clamped % 60;
-  const digits = [Math.floor(mins / 10), mins % 10, Math.floor(secs / 10), secs % 10];
-  digits.forEach((d, idx) => {
+  [Math.floor(mins / 10), mins % 10, Math.floor(secs / 10), secs % 10].forEach((d, idx) => {
     dom.odoDrums[idx].querySelector('.odo-strip').style.transform = `translateY(-${d * ODO_DIGIT_PX}px)`;
   });
 
@@ -214,10 +193,7 @@ function cycleSleepTimer() {
   audio.playUiClick('ratchet');
   timerStepIdx = (timerStepIdx + 1) % TIMER_STEPS.length;
   timerRemainingSec = TIMER_STEPS[timerStepIdx] * 60;
-  if (timerInterval) {
-    clearInterval(timerInterval);
-    timerInterval = null;
-  }
+  if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
   audio.setSleepFadeRatio(1.0);
   renderOdometer(timerRemainingSec);
   if (timerRemainingSec > 0) {
@@ -226,15 +202,10 @@ function cycleSleepTimer() {
 }
 
 function tickSleepTimer() {
-  if (!audio.isPlaying) {
-    dom.odometer.classList.remove('running');
-    return;
-  }
+  if (!audio.isPlaying) { dom.odometer.classList.remove('running'); return; }
   if (timerRemainingSec <= 0) return;
   timerRemainingSec -= 1;
-  if (timerRemainingSec <= 60) {
-    audio.setSleepFadeRatio(timerRemainingSec / 60);
-  }
+  if (timerRemainingSec <= 60) audio.setSleepFadeRatio(timerRemainingSec / 60);
   renderOdometer(timerRemainingSec);
   if (timerRemainingSec <= 0) {
     clearInterval(timerInterval);
@@ -243,30 +214,26 @@ function tickSleepTimer() {
     audio.pause();
     syncTransportUI();
     dom.lcdSleep.textContent = 'SLP: DONE';
-    setTimeout(() => {
-      if (timerRemainingSec === 0) dom.lcdSleep.textContent = 'SLP: OFF';
-    }, 3500);
+    setTimeout(() => { if (timerRemainingSec === 0) dom.lcdSleep.textContent = 'SLP: OFF'; }, 3500);
   }
 }
 
 // ============================================================================
-// 12 CHASSIS × 12 LCD SCREEN THEME ENGINE (144 HARDWARE COMBOS)
+// 12 CHASSIS × 12 LCD THEMES (144 HARDWARE COMBOS)
 // ============================================================================
 function applyHardwareThemes() {
   const chMeta = CHASSIS_THEMES.find((t) => t.id === state.chassis) || CHASSIS_THEMES[0];
   const lcdMeta = LCD_THEMES.find((t) => t.id === state.lcd) || LCD_THEMES[0];
-
   dom.html.setAttribute('data-chassis', chMeta.id);
   dom.html.setAttribute('data-lcd', lcdMeta.id);
   dom.metaTheme.setAttribute('content', chMeta.metaColor);
-  dom.lcdComboTag.textContent = `${chMeta.name} · ${lcdMeta.name}`;
+  dom.lcdComboMini.textContent = `${chMeta.name} · ${lcdMeta.name}`;
 
-  // Sync active highlights in 3x4 swatch grids
-  dom.chassisGrid.querySelectorAll('.lcd-swatch-btn').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.chassisId === chMeta.id);
+  dom.chassisGrid.querySelectorAll('.lcd-swatch-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.chassisId === chMeta.id);
   });
-  dom.lcdGrid.querySelectorAll('.lcd-swatch-btn').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.lcdId === lcdMeta.id);
+  dom.lcdGrid.querySelectorAll('.lcd-swatch-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.lcdId === lcdMeta.id);
   });
 }
 
@@ -284,7 +251,7 @@ function buildThemeGrids() {
       state.chassis = t.id;
       applyHardwareThemes();
       saveState();
-      showToast(`CHASSIS: ${t.name} (${t.sub.toUpperCase()})`);
+      showToast(`CHASSIS: ${t.name}`);
     });
     dom.chassisGrid.appendChild(btn);
   });
@@ -302,7 +269,7 @@ function buildThemeGrids() {
       state.lcd = t.id;
       applyHardwareThemes();
       saveState();
-      showToast(`SCREEN: ${t.name} (${t.sub.toUpperCase()})`);
+      showToast(`SCREEN: ${t.name}`);
     });
     dom.lcdGrid.appendChild(btn);
   });
@@ -310,120 +277,84 @@ function buildThemeGrids() {
 
 function shuffleHardwareCombo() {
   audio.playUiClick('ratchet');
-  const nextCh = CHASSIS_THEMES[Math.floor(Math.random() * CHASSIS_THEMES.length)];
-  const nextLcd = LCD_THEMES[Math.floor(Math.random() * LCD_THEMES.length)];
-  state.chassis = nextCh.id;
-  state.lcd = nextLcd.id;
+  state.chassis = CHASSIS_THEMES[Math.floor(Math.random() * CHASSIS_THEMES.length)].id;
+  state.lcd = LCD_THEMES[Math.floor(Math.random() * LCD_THEMES.length)].id;
   applyHardwareThemes();
   saveState();
-  showToast(`COMBO: ${nextCh.name} + ${nextLcd.name}`);
+  showToast(`COMBO: ${state.chassis.toUpperCase()} + ${state.lcd.toUpperCase()}`);
 }
 
 // ============================================================================
-// SYNC ENGINE & RENDER UI
+// STATION TUNING & UI RENDERING
 // ============================================================================
-function applyAllAudioFromState() {
-  audio.uiClicksEnabled = state.uiClicks;
-  audio.setQuality(state.quality);
-  audio.setMasterFilter(state.filter);
+function tuneToIndex(idx, playSound = true) {
+  const len = STATIONS.length;
+  const next = ((idx % len) + len) % len;
+  const changed = next !== state.stationIndex;
+  state.stationIndex = next;
+  const stn = currentStation();
 
-  for (const chName of ['noise', 'rain', 'nature', 'hearth']) {
-    const c = state.channels[chName];
-    audio.setChannelMode(chName, c.mode);
-    audio.setChannelLevel(chName, c.level);
-    audio.setChannelMute(chName, c.muted);
+  if (playSound && changed) audio.playUiClick('ratchet');
+  audio.tuneStation(stn);
+  renderStationUI();
+  saveState();
+  updateMediaSession();
+}
+
+function renderStationUI() {
+  const stn = currentStation();
+  const norm = state.stationIndex / (STATIONS.length - 1); // 0..1
+
+  dom.lcdStnNum.textContent = `STN ${stn.code}`;
+  dom.lcdPatch.textContent = stn.name;
+  dom.lcdScene.textContent = stn.scene;
+
+  const isFav = state.favorites.includes(stn.num);
+  dom.lcdFavStar.hidden = !isFav;
+  dom.dialOkLabel.textContent = isFav ? '★' : 'OK';
+
+  // Music / Ambience style badge
+  if (stn.music) {
+    const styleLabel = stn.music.style === 'chiptune' ? '8-BIT' : stn.music.style.toUpperCase();
+    const modeLabel = stn.music.mode === 'min' ? 'MIN' : 'MAJ';
+    const bpm = audio.getEstimatedBpm(stn);
+    dom.lcdStyleBadge.textContent = bpm > 0
+      ? `${styleLabel} · ${stn.music.key} ${modeLabel}`
+      : `${styleLabel} · DRONE`;
+  } else {
+    dom.lcdStyleBadge.textContent = 'PURE AMBIENCE';
   }
 
-  audio.setMusicEnabled(state.music.enabled);
-  audio.setMusicBank(state.music.bank);
-  audio.setMusicLevel(state.music.level);
-  audio.setMusicKey(state.music.key);
-  audio.setMusicDrift(state.music.drift);
-}
+  // 50-Station LCD Tuner Scale Cursor
+  dom.lcdTunerCursor.style.left = `${norm * 100}%`;
 
-function renderChannelUI(chName) {
-  const c = state.channels[chName];
-  const strip = document.querySelector(`.roller-strip[data-channel="${chName}"]`);
-  const modeMeta = CHANNEL_MODES[chName].find((m) => m.id === c.mode) || CHANNEL_MODES[chName][0];
+  // Vertical SCAN/TUNE Roller Needle & Readout
+  dom.scanRoller.setAttribute('aria-valuenow', String(stn.num));
+  dom.scanNeedle.style.top = `${4 + norm * 92}%`;
+  dom.scanCurNum.textContent = stn.code;
 
-  $(`mode-text-${chName}`).textContent = modeMeta.label;
-  const track = $(`track-${chName}`);
-  const fill = $(`fill-${chName}`);
-  const cap = $(`cap-${chName}`);
-  const muteBtn = $(`mute-${chName}`);
-  const muteLed = $(`led-mute-${chName}`);
+  // Central Rotary Dial Angle (-135deg..+135deg across 50 stations)
+  dom.dial.setAttribute('aria-valuenow', String(stn.num));
+  dom.dialCap.style.transform = `rotate(${-135 + norm * 270}deg)`;
 
-  const pct = Math.max(0, Math.min(100, Math.round(c.level)));
-  track.setAttribute('aria-valuenow', String(pct));
-  const visPct = 5 + (pct / 100) * 90;
-  fill.style.height = `${pct}%`;
-  cap.style.bottom = `${visPct}%`;
-
-  const isActive = !c.muted && pct > 0;
-  strip.classList.toggle('muted', c.muted);
-  muteBtn.setAttribute('aria-pressed', String(c.muted));
-  muteLed.classList.toggle('on', isActive);
-
-  // Update LCD numeric telemetry
-  const telMap = { noise: dom.telNoise, rain: dom.telRain, nature: dom.telNature, hearth: dom.telHearth };
-  telMap[chName].textContent = c.muted ? '--' : String(pct).padStart(2, '0');
-}
-
-function renderMusicUI() {
-  const m = state.music;
-  dom.btnMusicEng.setAttribute('aria-pressed', String(m.enabled));
-  dom.ledMusicEng.classList.toggle('on', m.enabled);
-  dom.musicBay.classList.toggle('engine-off', !m.enabled);
-
-  dom.valMusicKey.textContent = m.key;
-  dom.valMusicDrift.textContent = m.drift;
-
-  dom.bankPads.forEach((pad) => {
-    const isSel = pad.dataset.bank === m.bank;
+  // 6 Realm Bank Pads + LCD Bank Strip
+  dom.realmPads.forEach((pad) => {
+    const isSel = pad.dataset.bank === stn.bank;
     pad.classList.toggle('active', isSel);
     pad.setAttribute('aria-checked', String(isSel));
   });
+  dom.lcdBankSpans.forEach((sp) => {
+    sp.classList.toggle('active', sp.dataset.lcdBank === stn.bank);
+  });
 
-  const pct = Math.max(0, Math.min(100, Math.round(m.level)));
-  dom.trackMusic.setAttribute('aria-valuenow', String(pct));
-  const visPct = 4 + (pct / 100) * 92;
-  dom.fillMusic.style.width = `${pct}%`;
-  dom.capMusic.style.left = `${visPct}%`;
-  dom.valMusicLvl.textContent = `${pct}%`;
-  dom.telMusic.textContent = m.enabled ? String(pct).padStart(2, '0') : '--';
+  renderSyncTelemetry();
 }
 
-function renderDialUI() {
-  const pct = Math.max(0, Math.min(100, Math.round(state.filter)));
-  dom.dial.setAttribute('aria-valuenow', String(pct));
-  const deg = -135 + (pct / 100) * 270;
-  dom.dialCap.style.transform = `rotate(${deg}deg)`;
-  const hzStr = formatHz(filterPercentToHz(pct));
-  dom.lcdFilterHz.textContent = `LPF ${hzStr}`;
-  dom.dialCenterLabel.textContent = hzStr;
-}
-
-function renderLcdMeta() {
-  dom.lcdPatch.textContent = state.isCustomModified ? `${state.patchName} *` : state.patchName;
-  dom.lcdPresetTag.textContent = `PST ${String(state.presetIndex + 1).padStart(2, '0')}/${BUILTIN_PRESETS.length}`;
-
-  const activeChannels = ['noise', 'rain', 'nature', 'hearth'].filter(
-    (k) => !state.channels[k].muted && state.channels[k].level > 0
-  ).length;
-  const totalActive = activeChannels + (state.music.enabled && state.music.level > 0 ? 1 : 0);
-  dom.lcdLayers.textContent = `LYR: ${totalActive}`;
-
-  if (state.music.enabled) {
-    const bankLabel = state.music.bank === 'chiptune' ? '8-BIT' : state.music.bank.toUpperCase();
-    const bpm = audio.getEstimatedBpm();
-    const bpmText = bpm > 0 ? `${bpm}BPM` : 'DRONE';
-    dom.lcdKeyBpm.textContent = `${bankLabel} · ${state.music.key} · ${bpmText}`;
-  } else {
-    dom.lcdKeyBpm.textContent = 'MUSIC: OFF';
-  }
-
-  const liveTag = audio.isPlaying ? 'LIVE' : 'STANDBY';
-  dom.lcdStatus.textContent = `ENGINE: ${liveTag} / ${audio.getSampleRateLabel()} / ZERO-LOOP`;
+function renderSyncTelemetry() {
+  const { barIdx, utcStr } = audio.getSyncTelemetry();
+  const st = audio.isPlaying ? 'LIVE' : 'SYNC';
+  const hz = formatHz(filterPercentToHz(audio.getEffectiveWarmth()));
+  dom.lcdSyncStatus.textContent = `${st}: ${utcStr} · B${barIdx % 10000} · ${hz}`;
 }
 
 function syncTransportUI() {
@@ -431,121 +362,24 @@ function syncTransportUI() {
   dom.btnPlay.setAttribute('aria-pressed', String(playing));
   dom.playIcon.textContent = playing ? '❚❚' : '▶';
   dom.playLabel.textContent = playing ? 'LIVE PAUSE' : 'LIVE PLAY / PAUSE';
+  dom.lcdLivePill.textContent = playing ? '● ON AIR' : '● STANDBY';
   dom.ledPwr.classList.toggle('on', playing);
   dom.ledPwr.classList.toggle('standby', !playing);
   dom.sigBars.classList.toggle('live', playing);
   dom.odometer.classList.toggle('running', playing && timerRemainingSec > 0);
-  renderLcdMeta();
+  renderSyncTelemetry();
   updateMediaSession();
-}
-
-function renderFullUI() {
-  applyHardwareThemes();
-  for (const chName of ['noise', 'rain', 'nature', 'hearth']) {
-    renderChannelUI(chName);
-  }
-  renderMusicUI();
-  renderDialUI();
-  syncTransportUI();
-  renderSysControls();
-}
-
-function markModified() {
-  state.isCustomModified = true;
-  renderLcdMeta();
-  saveState();
 }
 
 // ============================================================================
-// 15 PRESETS + PROCEDURAL RANDOM MIX GENERATOR + USER MEMORY
-// ============================================================================
-function loadBuiltInPreset(index) {
-  const len = BUILTIN_PRESETS.length;
-  const nextIdx = ((index % len) + len) % len;
-  const preset = cloneObj(BUILTIN_PRESETS[nextIdx]);
-  state.presetIndex = nextIdx;
-  state.patchName = preset.name;
-  state.isCustomModified = false;
-  state.channels = preset.channels;
-  state.music = preset.music;
-  state.filter = preset.filter;
-
-  applyAllAudioFromState();
-  renderFullUI();
-  saveState();
-  updateMediaSession();
-}
-
-function generateProceduralMix() {
-  audio.playUiClick('ratchet');
-  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-  const activeMask = [true, Math.random() < 0.78, Math.random() < 0.65, Math.random() < 0.68];
-  const chKeys = ['noise', 'rain', 'nature', 'hearth'];
-  chKeys.forEach((k, idx) => {
-    const m = pick(CHANNEL_MODES[k]).id;
-    const active = activeMask[idx];
-    state.channels[k] = {
-      mode: m,
-      level: active ? 22 + Math.floor(Math.random() * 54) : 0,
-      muted: !active
-    };
-  });
-  state.music = {
-    enabled: Math.random() < 0.85,
-    bank: pick(MUSIC_BANKS),
-    level: 38 + Math.floor(Math.random() * 34),
-    key: pick(MUSIC_KEYS),
-    drift: pick(MUSIC_DRIFTS)
-  };
-  state.filter = 48 + Math.floor(Math.random() * 36);
-  state.patchName = `RAND // ${state.music.bank === 'chiptune' ? '8-BIT' : state.music.bank.toUpperCase()}`;
-  state.isCustomModified = true;
-
-  applyAllAudioFromState();
-  renderFullUI();
-  saveState();
-  updateMediaSession();
-}
-
-function loadMixObject(mix) {
-  if (!mix || !mix.channels || !mix.music) return false;
-  const clean = cloneObj(mix);
-  state.patchName = String(clean.name || 'USER MIX').toUpperCase().slice(0, 20);
-  state.isCustomModified = false;
-  for (const ch of ['noise', 'rain', 'nature', 'hearth']) {
-    if (clean.channels[ch]) {
-      state.channels[ch] = {
-        level: Number(clean.channels[ch].level) || 0,
-        mode: clean.channels[ch].mode || CHANNEL_MODES[ch][0].id,
-        muted: Boolean(clean.channels[ch].muted)
-      };
-    }
-  }
-  state.music = {
-    enabled: Boolean(clean.music.enabled),
-    bank: MUSIC_BANKS.includes(clean.music.bank) ? clean.music.bank : 'pads',
-    level: Number(clean.music.level) || 50,
-    key: MUSIC_KEYS.includes(clean.music.key) ? clean.music.key : 'D',
-    drift: MUSIC_DRIFTS.includes(clean.music.drift) ? clean.music.drift : 'SLOW'
-  };
-  state.filter = typeof clean.filter === 'number' ? clean.filter : 70;
-
-  applyAllAudioFromState();
-  renderFullUI();
-  saveState();
-  updateMediaSession();
-  return true;
-}
-
-// ============================================================================
-// IN-LCD HARDWARE SYS OS CONTROLS
+// IN-LCD SYS OS (CHASSIS / SCREEN / AUDIO / FAVORITES)
 // ============================================================================
 function showToast(msg) {
   dom.sysToast.textContent = msg;
   clearTimeout(showToast._tid);
   showToast._tid = setTimeout(() => {
-    dom.sysToast.textContent = 'TAP ITEM TO APPLY · 12×12 = 144 COMBOS';
-  }, 2600);
+    dom.sysToast.textContent = '12×12 = 144 HARDWARE COMBOS';
+  }, 2400);
 }
 
 function setSysOpen(open, tabName) {
@@ -560,73 +394,198 @@ function setSysOpen(open, tabName) {
 }
 
 function switchSysTab(tabName) {
-  activeSysTab = tabName;
   dom.sysTabs.forEach((btn) => {
     const isSel = btn.dataset.sysTab === tabName;
     btn.classList.toggle('active', isSel);
     btn.setAttribute('aria-selected', String(isSel));
   });
-  Object.entries(dom.sysPanes).forEach(([key, pane]) => {
-    pane.hidden = key !== tabName;
+  Object.entries(dom.sysPanes).forEach(([k, pane]) => {
+    pane.hidden = k !== tabName;
   });
 }
 
 function renderSysControls() {
+  const wStep = WARMTH_STEPS.find((w) => w.offset === state.warmthOffset) || WARMTH_STEPS[2];
+  dom.valWarmth.textContent = wStep.label;
   dom.valDspQuality.textContent = state.quality === 'eco' ? 'ECO DSP' : 'STUDIO 48K';
   dom.valUiClicks.textContent = state.uiClicks ? 'ON' : 'OFF';
 
-  dom.sysSavedList.innerHTML = '';
-  if (state.customMixes.length === 0) {
+  dom.sysFavList.innerHTML = '';
+  if (!state.favorites.length) {
     const empty = document.createElement('span');
-    empty.style.fontSize = '7.5px';
-    empty.style.opacity = '0.65';
-    empty.textContent = 'NO SAVED USER MIXES YET';
-    dom.sysSavedList.appendChild(empty);
+    empty.style.fontSize = '8px';
+    empty.style.opacity = '0.7';
+    empty.textContent = 'PRESS DIAL "OK" TO BOOKMARK FAVORITE STATIONS';
+    dom.sysFavList.appendChild(empty);
     return;
   }
 
-  state.customMixes.forEach((mix, idx) => {
-    const chip = document.createElement('div');
-    chip.className = 'lcd-chip';
-    const loadBtn = document.createElement('button');
-    loadBtn.type = 'button';
-    loadBtn.textContent = mix.name;
-    loadBtn.addEventListener('click', () => {
+  state.favorites.forEach((stnNum) => {
+    const stn = STATIONS.find((s) => s.num === stnNum);
+    if (!stn) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'lcd-fav-btn';
+    btn.textContent = `★ ${stn.code} ${stn.name}`;
+    btn.addEventListener('click', () => {
       audio.playUiClick('click');
-      loadMixObject(mix);
-      showToast(`LOADED: ${mix.name}`);
+      tuneToIndex(stn.num - 1, false);
+      setSysOpen(false);
     });
-    const delBtn = document.createElement('button');
-    delBtn.type = 'button';
-    delBtn.textContent = '×';
-    delBtn.addEventListener('click', () => {
-      audio.playUiClick('click');
-      state.customMixes.splice(idx, 1);
-      saveState();
-      renderSysControls();
-      showToast('USER MIX DELETED');
-    });
-    chip.appendChild(loadBtn);
-    chip.appendChild(delBtn);
-    dom.sysSavedList.appendChild(chip);
+    dom.sysFavList.appendChild(btn);
   });
 }
 
-function bindSysOS() {
+function toggleFavoriteCurrent() {
+  audio.playUiClick('click');
+  const num = currentStation().num;
+  const idx = state.favorites.indexOf(num);
+  if (idx >= 0) {
+    state.favorites.splice(idx, 1);
+    showToast(`REMOVED ★ STN ${currentStation().code}`);
+  } else {
+    state.favorites.push(num);
+    state.favorites.sort((a, b) => a - b);
+    showToast(`SAVED ★ STN ${currentStation().code}`);
+  }
+  renderStationUI();
+  renderSysControls();
+  saveState();
+}
+
+// ============================================================================
+// HARDWARE CONTROL BINDINGS
+// ============================================================================
+function bindControls() {
+  // 1. 6 Realm Bank Pads
+  dom.realmPads.forEach((pad) => {
+    pad.addEventListener('click', () => {
+      audio.ensureContext();
+      audio.playUiClick('click');
+      const bank = REALM_BANKS.find((b) => b.id === pad.dataset.bank);
+      if (!bank) return;
+      const cur = state.stationIndex;
+      if (cur >= bank.start && cur <= bank.end) {
+        // Already in this realm bank: cycle to next station within the bank!
+        const nextInBank = cur < bank.end ? cur + 1 : bank.start;
+        tuneToIndex(nextInBank, false);
+      } else {
+        tuneToIndex(bank.start, false);
+      }
+    });
+  });
+
+  // 2. AA-2400 Vertical SCAN / TUNE Ribbed Roller (scrubs 001..050)
+  const updateFromScanY = (clientY) => {
+    const rect = dom.scanRoller.getBoundingClientRect();
+    const norm = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
+    const idx = Math.round(norm * (STATIONS.length - 1));
+    if (idx !== state.stationIndex) tuneToIndex(idx, true);
+  };
+
+  dom.scanRoller.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    dom.scanRoller.setPointerCapture(e.pointerId);
+    audio.ensureContext();
+    updateFromScanY(e.clientY);
+  });
+  dom.scanRoller.addEventListener('pointermove', (e) => {
+    if (dom.scanRoller.hasPointerCapture(e.pointerId)) updateFromScanY(e.clientY);
+  });
+  dom.scanRoller.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    tuneToIndex(state.stationIndex + (e.deltaY > 0 ? 1 : -1), true);
+  }, { passive: false });
+
+  // 3. Game Boy Molded Cross D-Pad
+  dom.btnDpadUp.addEventListener('click', () => {
+    audio.ensureContext();
+    tuneToIndex(state.stationIndex - 1, true);
+  });
+  dom.btnDpadDown.addEventListener('click', () => {
+    audio.ensureContext();
+    tuneToIndex(state.stationIndex + 1, true);
+  });
+  dom.btnDpadLeft.addEventListener('click', () => {
+    audio.ensureContext();
+    audio.playUiClick('click');
+    const curBankIdx = REALM_BANKS.findIndex((b) => b.id === currentStation().bank);
+    const prevBank = REALM_BANKS[(curBankIdx - 1 + REALM_BANKS.length) % REALM_BANKS.length];
+    tuneToIndex(prevBank.start, false);
+  });
+  dom.btnDpadRight.addEventListener('click', () => {
+    audio.ensureContext();
+    audio.playUiClick('click');
+    const curBankIdx = REALM_BANKS.findIndex((b) => b.id === currentStation().bank);
+    const nextBank = REALM_BANKS[(curBankIdx + 1) % REALM_BANKS.length];
+    tuneToIndex(nextBank.start, false);
+  });
+
+  // 4. AA-2400 Knurled Rotary Station Tuner Dial
+  let startY = 0;
+  let startX = 0;
+  let startIdx = state.stationIndex;
+
+  dom.dial.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('#btn-dial-ok')) return;
+    e.preventDefault();
+    dom.dial.setPointerCapture(e.pointerId);
+    audio.ensureContext();
+    startY = e.clientY;
+    startX = e.clientX;
+    startIdx = state.stationIndex;
+  });
+  dom.dial.addEventListener('pointermove', (e) => {
+    if (!dom.dial.hasPointerCapture(e.pointerId)) return;
+    const delta = ((startY - e.clientY) + (e.clientX - startX) * 0.8) / 8;
+    const target = Math.max(0, Math.min(STATIONS.length - 1, Math.round(startIdx + delta)));
+    if (target !== state.stationIndex) tuneToIndex(target, true);
+  });
+  dom.dial.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    tuneToIndex(state.stationIndex + (e.deltaY > 0 ? 1 : -1), true);
+  }, { passive: false });
+
+  dom.btnDialOk.addEventListener('click', (e) => {
+    e.stopPropagation();
+    audio.ensureContext();
+    toggleFavoriteCurrent();
+  });
+
+  // 5. Game Boy Tilted B (Random Station) & A (Shuffle 144 Combo)
+  dom.btnGbB.addEventListener('click', () => {
+    audio.ensureContext();
+    let rnd = Math.floor(Math.random() * STATIONS.length);
+    if (rnd === state.stationIndex) rnd = (rnd + 1) % STATIONS.length;
+    tuneToIndex(rnd, true);
+  });
+
+  dom.btnGbA.addEventListener('click', () => {
+    audio.ensureContext();
+    shuffleHardwareCombo();
+  });
+
+  // 6. Bottom Transport Bar (Live Play/Pause & Sleep Timer Odometer)
+  dom.btnPlay.addEventListener('click', async () => {
+    audio.ensureContext();
+    audio.playUiClick('click');
+    await audio.togglePlay();
+    syncTransportUI();
+  });
+
+  dom.btnTimer.addEventListener('click', () => {
+    cycleSleepTimer();
+  });
+
+  // 7. In-LCD SYS OS
   dom.btnSys.addEventListener('click', () => {
     audio.playUiClick('click');
     setSysOpen(!sysOpen);
   });
-
   dom.btnSysClose.addEventListener('click', () => {
     audio.playUiClick('click');
     setSysOpen(false);
   });
-
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && sysOpen) setSysOpen(false);
-  });
-
   dom.sysTabs.forEach((tab) => {
     tab.addEventListener('click', () => {
       audio.playUiClick('click');
@@ -634,14 +593,25 @@ function bindSysOS() {
     });
   });
 
+  dom.rowWarmth.addEventListener('click', () => {
+    audio.playUiClick('ratchet');
+    const idx = WARMTH_STEPS.findIndex((w) => w.offset === state.warmthOffset);
+    const next = WARMTH_STEPS[(idx + 1) % WARMTH_STEPS.length];
+    state.warmthOffset = next.offset;
+    audio.setWarmthOffset(state.warmthOffset);
+    renderSysControls();
+    renderSyncTelemetry();
+    saveState();
+    showToast(`TONE: ${next.label}`);
+  });
+
   dom.rowDspQuality.addEventListener('click', () => {
     audio.playUiClick('click');
     state.quality = state.quality === 'studio' ? 'eco' : 'studio';
     audio.setQuality(state.quality);
     renderSysControls();
-    renderLcdMeta();
     saveState();
-    showToast(`DSP MODE: ${state.quality.toUpperCase()}`);
+    showToast(`DSP: ${state.quality.toUpperCase()}`);
   });
 
   dom.rowUiClicks.addEventListener('click', () => {
@@ -650,345 +620,47 @@ function bindSysOS() {
     if (state.uiClicks) audio.playUiClick('click');
     renderSysControls();
     saveState();
-    showToast(`TACTILE CLICKS: ${state.uiClicks ? 'ON' : 'OFF'}`);
-  });
-
-  dom.rowComboShuffle.addEventListener('click', () => {
-    shuffleHardwareCombo();
+    showToast(`CLICKS: ${state.uiClicks ? 'ON' : 'OFF'}`);
   });
 
   dom.rowResetAll.addEventListener('click', () => {
     audio.playUiClick('ratchet');
     state = createDefaultState();
-    applyAllAudioFromState();
-    renderFullUI();
+    audio.uiClicksEnabled = state.uiClicks;
+    audio.setQuality(state.quality);
+    audio.setWarmthOffset(state.warmthOffset);
+    audio.tuneStation(currentStation());
+    applyHardwareThemes();
+    renderStationUI();
+    renderSysControls();
     saveState();
     showToast('FACTORY DEFAULTS RESTORED');
   });
 
-  dom.btnSaveMix.addEventListener('click', () => {
-    audio.playUiClick('click');
-    const rawName = (dom.customMixName.value || '').trim().toUpperCase();
-    const name = rawName || `USER ${String(state.customMixes.length + 1).padStart(2, '0')}`;
-    const mix = {
-      name,
-      channels: cloneObj(state.channels),
-      music: cloneObj(state.music),
-      filter: state.filter
-    };
-    const existing = state.customMixes.findIndex((m) => m.name === name);
-    if (existing >= 0) state.customMixes[existing] = mix;
-    else state.customMixes.unshift(mix);
-    state.patchName = name;
-    state.isCustomModified = false;
-    dom.customMixName.value = '';
-    saveState();
-    renderSysControls();
-    renderLcdMeta();
-    showToast(`SAVED: ${name}`);
-  });
-
-  dom.btnExportJson.addEventListener('click', async () => {
-    audio.playUiClick('click');
-    const payload = JSON.stringify({
-      device: 'AETHER-01',
-      version: 2,
-      name: state.patchName,
-      chassis: state.chassis,
-      lcd: state.lcd,
-      channels: state.channels,
-      music: state.music,
-      filter: state.filter
-    }, null, 2);
-    dom.sysIoArea.value = payload;
-    dom.sysIoBox.hidden = false;
-    try {
-      await navigator.clipboard.writeText(payload);
-      showToast('PRESET JSON COPIED');
-    } catch (_) {
-      dom.sysIoArea.select();
-      showToast('JSON READY IN BOX');
-    }
-  });
-
-  dom.btnImportJson.addEventListener('click', () => {
-    audio.playUiClick('click');
-    dom.sysIoArea.value = '';
-    dom.sysIoBox.hidden = false;
-    dom.sysIoArea.focus();
-  });
-
-  dom.btnCancelImport.addEventListener('click', () => {
-    audio.playUiClick('click');
-    dom.sysIoBox.hidden = true;
-  });
-
-  dom.btnApplyImport.addEventListener('click', () => {
-    audio.playUiClick('click');
-    try {
-      const parsed = JSON.parse(dom.sysIoArea.value);
-      if (parsed.chassis && CHASSIS_THEMES.some((t) => t.id === parsed.chassis)) state.chassis = parsed.chassis;
-      if (parsed.lcd && LCD_THEMES.some((t) => t.id === parsed.lcd)) state.lcd = parsed.lcd;
-      if (loadMixObject(parsed)) {
-        dom.sysIoBox.hidden = true;
-        showToast(`IMPORTED: ${state.patchName}`);
-      } else {
-        showToast('INVALID PRESET JSON');
-      }
-    } catch (_) {
-      showToast('JSON PARSE ERROR');
-    }
+  // Keyboard shortcuts
+  document.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    if (e.key === 'Escape' && sysOpen) { setSysOpen(false); return; }
+    if (e.key === 'ArrowUp') { e.preventDefault(); tuneToIndex(state.stationIndex - 1, true); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); tuneToIndex(state.stationIndex + 1, true); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); dom.btnDpadLeft.click(); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); dom.btnDpadRight.click(); }
+    else if (e.key === ' ') { e.preventDefault(); dom.btnPlay.click(); }
   });
 }
 
 // ============================================================================
-// TACTILE ROLLER, PAD, DIAL & TRANSPORT BINDINGS
+// LIVE DOT-MATRIX LCD OSCILLOSCOPE + UTC SYNC TICKER
 // ============================================================================
-function bindVerticalRollers() {
-  ['noise', 'rain', 'nature', 'hearth'].forEach((chName) => {
-    const track = $(`track-${chName}`);
-    let lastDetent = Math.floor(state.channels[chName].level / 6);
-
-    const updateFromY = (clientY) => {
-      const rect = track.getBoundingClientRect();
-      const rel = 1 - (clientY - rect.top) / rect.height;
-      const pct = Math.round(Math.max(0, Math.min(1, rel)) * 100);
-      if (pct === state.channels[chName].level) return;
-
-      const detent = Math.floor(pct / 6);
-      if (detent !== lastDetent) {
-        lastDetent = detent;
-        audio.playUiClick('tick');
-      }
-
-      state.channels[chName].level = pct;
-      if (pct > 0 && state.channels[chName].muted) {
-        state.channels[chName].muted = false;
-        audio.setChannelMute(chName, false);
-      }
-      audio.setChannelLevel(chName, pct);
-      renderChannelUI(chName);
-      markModified();
-    };
-
-    track.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      track.setPointerCapture(e.pointerId);
-      audio.ensureContext();
-      updateFromY(e.clientY);
-    });
-    track.addEventListener('pointermove', (e) => {
-      if (track.hasPointerCapture(e.pointerId)) updateFromY(e.clientY);
-    });
-    track.addEventListener('keydown', (e) => {
-      const step = e.shiftKey ? 10 : 4;
-      let val = state.channels[chName].level;
-      if (e.key === 'ArrowUp' || e.key === 'ArrowRight') val = Math.min(100, val + step);
-      else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') val = Math.max(0, val - step);
-      else return;
-      e.preventDefault();
-      audio.playUiClick('tick');
-      state.channels[chName].level = val;
-      audio.setChannelLevel(chName, val);
-      renderChannelUI(chName);
-      markModified();
-    });
-
-    $(`mode-${chName}`).addEventListener('click', () => {
-      audio.playUiClick('click');
-      const modes = CHANNEL_MODES[chName];
-      const idx = modes.findIndex((m) => m.id === state.channels[chName].mode);
-      const next = modes[(idx + 1) % modes.length];
-      state.channels[chName].mode = next.id;
-      audio.setChannelMode(chName, next.id);
-      renderChannelUI(chName);
-      markModified();
-    });
-
-    $(`mute-${chName}`).addEventListener('click', () => {
-      audio.playUiClick('click');
-      state.channels[chName].muted = !state.channels[chName].muted;
-      audio.setChannelMute(chName, state.channels[chName].muted);
-      renderChannelUI(chName);
-      markModified();
-    });
-  });
-}
-
-function bindMusicDeck() {
-  dom.btnMusicEng.addEventListener('click', () => {
-    audio.playUiClick('click');
-    state.music.enabled = !state.music.enabled;
-    audio.setMusicEnabled(state.music.enabled);
-    renderMusicUI();
-    markModified();
-  });
-
-  dom.btnMusicKey.addEventListener('click', () => {
-    audio.playUiClick('click');
-    const idx = MUSIC_KEYS.indexOf(state.music.key);
-    state.music.key = MUSIC_KEYS[(idx + 1) % MUSIC_KEYS.length];
-    audio.setMusicKey(state.music.key);
-    renderMusicUI();
-    markModified();
-  });
-
-  dom.btnMusicDrift.addEventListener('click', () => {
-    audio.playUiClick('click');
-    const idx = MUSIC_DRIFTS.indexOf(state.music.drift);
-    state.music.drift = MUSIC_DRIFTS[(idx + 1) % MUSIC_DRIFTS.length];
-    audio.setMusicDrift(state.music.drift);
-    renderMusicUI();
-    markModified();
-  });
-
-  dom.bankPads.forEach((pad) => {
-    pad.addEventListener('click', () => {
-      audio.playUiClick('click');
-      state.music.bank = pad.dataset.bank;
-      if (!state.music.enabled) {
-        state.music.enabled = true;
-        audio.setMusicEnabled(true);
-      }
-      audio.setMusicBank(state.music.bank);
-      renderMusicUI();
-      markModified();
-    });
-  });
-
-  let lastDetent = Math.floor(state.music.level / 6);
-  const updateFromX = (clientX) => {
-    const rect = dom.trackMusic.getBoundingClientRect();
-    const rel = (clientX - rect.left) / rect.width;
-    const pct = Math.round(Math.max(0, Math.min(1, rel)) * 100);
-    if (pct === state.music.level) return;
-    const detent = Math.floor(pct / 6);
-    if (detent !== lastDetent) {
-      lastDetent = detent;
-      audio.playUiClick('tick');
-    }
-    state.music.level = pct;
-    audio.setMusicLevel(pct);
-    renderMusicUI();
-    markModified();
-  };
-
-  dom.trackMusic.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    dom.trackMusic.setPointerCapture(e.pointerId);
-    audio.ensureContext();
-    updateFromX(e.clientX);
-  });
-  dom.trackMusic.addEventListener('pointermove', (e) => {
-    if (dom.trackMusic.hasPointerCapture(e.pointerId)) updateFromX(e.clientX);
-  });
-  dom.trackMusic.addEventListener('keydown', (e) => {
-    const step = e.shiftKey ? 10 : 4;
-    let val = state.music.level;
-    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') val = Math.min(100, val + step);
-    else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') val = Math.max(0, val - step);
-    else return;
-    e.preventDefault();
-    audio.playUiClick('tick');
-    state.music.level = val;
-    audio.setMusicLevel(val);
-    renderMusicUI();
-    markModified();
-  });
-}
-
-function bindTunerAndTransport() {
-  dom.btnPlay.addEventListener('click', async () => {
-    audio.ensureContext();
-    audio.playUiClick('click');
-    await audio.togglePlay();
-    syncTransportUI();
-  });
-
-  dom.btnPresetPrev.addEventListener('click', () => {
-    audio.playUiClick('click');
-    loadBuiltInPreset(state.presetIndex - 1);
-  });
-
-  dom.btnPresetNext.addEventListener('click', () => {
-    audio.playUiClick('click');
-    loadBuiltInPreset(state.presetIndex + 1);
-  });
-
-  dom.btnRandMix.addEventListener('click', () => {
-    generateProceduralMix();
-  });
-
-  dom.btnRandCombo.addEventListener('click', () => {
-    shuffleHardwareCombo();
-  });
-
-  dom.btnTimer.addEventListener('click', () => {
-    cycleSleepTimer();
-  });
-
-  // Central AA-2400 Knurled Rotary Dial
-  let startY = 0;
-  let startX = 0;
-  let startVal = state.filter;
-  let lastRatchet = Math.floor(state.filter / 5);
-
-  const setFilterVal = (val) => {
-    const clamped = Math.round(Math.max(0, Math.min(100, val)));
-    if (clamped === state.filter) return;
-    const r = Math.floor(clamped / 5);
-    if (r !== lastRatchet) {
-      lastRatchet = r;
-      audio.playUiClick('ratchet');
-    }
-    state.filter = clamped;
-    audio.setMasterFilter(clamped);
-    renderDialUI();
-    markModified();
-  };
-
-  dom.dial.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('#btn-dial-reset')) return;
-    e.preventDefault();
-    dom.dial.setPointerCapture(e.pointerId);
-    audio.ensureContext();
-    startY = e.clientY;
-    startX = e.clientX;
-    startVal = state.filter;
-  });
-
-  dom.dial.addEventListener('pointermove', (e) => {
-    if (!dom.dial.hasPointerCapture(e.pointerId)) return;
-    const delta = ((startY - e.clientY) + (e.clientX - startX) * 0.75) * 0.65;
-    setFilterVal(startVal + delta);
-  });
-
-  dom.dial.addEventListener('wheel', (e) => {
-    e.preventDefault();
-    setFilterVal(state.filter + (e.deltaY < 0 ? 4 : -4));
-  }, { passive: false });
-
-  dom.dial.addEventListener('keydown', (e) => {
-    const step = e.shiftKey ? 10 : 4;
-    if (e.key === 'ArrowUp' || e.key === 'ArrowRight') { e.preventDefault(); setFilterVal(state.filter + step); }
-    else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') { e.preventDefault(); setFilterVal(state.filter - step); }
-  });
-
-  dom.btnDialReset.addEventListener('click', (e) => {
-    e.stopPropagation();
-    audio.playUiClick('ratchet');
-    setFilterVal(70);
-  });
-}
-
-// ============================================================================
-// REAL-TIME RETRO DOT-MATRIX LCD OSCILLOSCOPE CANVAS
-// ============================================================================
-function startLcdScope() {
+function startScopeAndClock() {
   const canvas = dom.lcdScope;
   const ctx2d = canvas.getContext('2d');
   const buf = new Uint8Array(128);
   let phase = 0;
+
+  setInterval(() => {
+    if (!sysOpen) renderSyncTelemetry();
+  }, 1000);
 
   const draw = () => {
     if (!sysOpen) {
@@ -996,12 +668,11 @@ function startLcdScope() {
       const h = canvas.height;
       ctx2d.clearRect(0, 0, w, h);
 
-      const style = getComputedStyle(document.documentElement);
-      const fg = style.getPropertyValue('--lcd-fg').trim() || '#1b2214';
-      const fgDim = style.getPropertyValue('--lcd-fg-dim').trim() || 'rgba(27,34,20,0.45)';
+      const st = getComputedStyle(document.documentElement);
+      const fg = st.getPropertyValue('--lcd-fg').trim() || '#1b2214';
+      const fd = st.getPropertyValue('--lcd-fg-dim').trim() || 'rgba(27,34,20,0.45)';
 
-      // Reticle center dashed line
-      ctx2d.strokeStyle = fgDim;
+      ctx2d.strokeStyle = fd;
       ctx2d.lineWidth = 1;
       ctx2d.setLineDash([2, 3]);
       ctx2d.beginPath();
@@ -1012,25 +683,22 @@ function startLcdScope() {
 
       ctx2d.strokeStyle = fg;
       ctx2d.fillStyle = fg;
-      ctx2d.lineWidth = 1.8;
+      ctx2d.lineWidth = 1.6;
 
       if (audio.getWaveformData(buf)) {
         const step = w / buf.length;
         ctx2d.beginPath();
         for (let i = 0; i < buf.length; i++) {
-          const v = (buf[i] - 128) / 128;
-          const y = Math.max(2, Math.min(h - 2, h / 2 + v * (h * 1.15)));
+          const y = Math.max(2, Math.min(h - 2, h / 2 + ((buf[i] - 128) / 128) * (h * 1.15)));
           if (i === 0) ctx2d.moveTo(0, y);
           else ctx2d.lineTo(i * step, y);
         }
         ctx2d.stroke();
 
-        // Retro segmented pixel bars
         ctx2d.globalAlpha = 0.34;
         for (let i = 0; i < buf.length; i += 4) {
-          const amp = Math.abs(buf[i] - 128) / 128;
-          const bh = Math.min(h - 4, amp * h * 1.9);
-          if (bh > 2) ctx2d.fillRect(i * step, (h - bh) / 2, 2.5, bh);
+          const bh = Math.min(h - 4, (Math.abs(buf[i] - 128) / 128) * h * 1.85);
+          if (bh > 2) ctx2d.fillRect(i * step, (h - bh) / 2, 2.2, bh);
         }
         ctx2d.globalAlpha = 1;
       } else {
@@ -1038,8 +706,7 @@ function startLcdScope() {
         ctx2d.globalAlpha = 0.55;
         ctx2d.beginPath();
         for (let x = 0; x < w; x += 3) {
-          const env = Math.sin((x / w) * Math.PI);
-          const y = h / 2 + Math.sin(x * 0.04 + phase) * 3.0 * env;
+          const y = h / 2 + Math.sin(x * 0.045 + phase) * 2.5 * Math.sin((x / w) * Math.PI);
           if (x === 0) ctx2d.moveTo(x, y);
           else ctx2d.lineTo(x, y);
         }
@@ -1053,7 +720,7 @@ function startLcdScope() {
 }
 
 // ============================================================================
-// MEDIA SESSION API & MOBILE RESILIENCE
+// MEDIA SESSION API & PWA BOOTSTRAP
 // ============================================================================
 let mediaArtUrl = null;
 function generateMediaArt() {
@@ -1068,7 +735,7 @@ function generateMediaArt() {
     g.fillStyle = '#1b2214'; g.font = 'bold 26px monospace'; g.textAlign = 'center';
     g.fillText('AETHER-01', 128, 94);
     g.fillStyle = '#d8dce2'; g.font = 'bold 13px monospace';
-    g.fillText('HANDHELD SYNTH', 128, 168);
+    g.fillText('50 LIVE STATIONS', 128, 168);
     g.fillStyle = '#ff5d14'; g.beginPath(); g.arc(128, 206, 12, 0, Math.PI * 2); g.fill();
     mediaArtUrl = c.toDataURL('image/png');
   } catch (_) {}
@@ -1078,28 +745,28 @@ function generateMediaArt() {
 function updateMediaSession() {
   if (!('mediaSession' in navigator)) return;
   try {
+    const stn = currentStation();
     const art = generateMediaArt();
     navigator.mediaSession.metadata = new MediaMetadata({
-      title: state.patchName,
-      artist: 'AETHER-01 // HANDHELD SYNTH CONSOLE',
-      album: 'ZERO-LOOP PROCEDURAL AUDIO',
+      title: `STN ${stn.code} • ${stn.name}`,
+      artist: 'AETHER-01 // LIVE REALM RADIO',
+      album: stn.scene,
       artwork: art ? [{ src: art, sizes: '256x256', type: 'image/png' }] : []
     });
     navigator.mediaSession.playbackState = audio.isPlaying ? 'playing' : 'paused';
   } catch (_) {}
 }
 
-function initMediaSessionHandlers() {
-  if (!('mediaSession' in navigator)) return;
-  try {
-    navigator.mediaSession.setActionHandler('play', async () => { await audio.play(); syncTransportUI(); });
-    navigator.mediaSession.setActionHandler('pause', () => { audio.pause(); syncTransportUI(); });
-    navigator.mediaSession.setActionHandler('previoustrack', () => loadBuiltInPreset(state.presetIndex - 1));
-    navigator.mediaSession.setActionHandler('nexttrack', () => loadBuiltInPreset(state.presetIndex + 1));
-  } catch (_) {}
-}
+function initMediaSessionAndSw() {
+  if ('mediaSession' in navigator) {
+    try {
+      navigator.mediaSession.setActionHandler('play', async () => { await audio.play(); syncTransportUI(); });
+      navigator.mediaSession.setActionHandler('pause', () => { audio.pause(); syncTransportUI(); });
+      navigator.mediaSession.setActionHandler('previoustrack', () => tuneToIndex(state.stationIndex - 1, false));
+      navigator.mediaSession.setActionHandler('nexttrack', () => tuneToIndex(state.stationIndex + 1, false));
+    } catch (_) {}
+  }
 
-function initMobileUnlockAndSw() {
   const unlock = () => {
     if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume().catch(() => {});
   };
@@ -1111,21 +778,20 @@ function initMobileUnlockAndSw() {
   }
 }
 
-// ============================================================================
-// BOOTSTRAP
-// ============================================================================
 function init() {
   initOdometer();
   buildThemeGrids();
-  applyAllAudioFromState();
-  renderFullUI();
-  bindVerticalRollers();
-  bindMusicDeck();
-  bindTunerAndTransport();
-  bindSysOS();
-  initMediaSessionHandlers();
-  initMobileUnlockAndSw();
-  startLcdScope();
+  audio.uiClicksEnabled = state.uiClicks;
+  audio.setQuality(state.quality);
+  audio.setWarmthOffset(state.warmthOffset);
+  audio.tuneStation(currentStation());
+  applyHardwareThemes();
+  renderStationUI();
+  syncTransportUI();
+  renderSysControls();
+  bindControls();
+  initMediaSessionAndSw();
+  startScopeAndClock();
 }
 
 init();

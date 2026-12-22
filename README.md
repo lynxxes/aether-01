@@ -1,15 +1,18 @@
-# AETHER-01 // HANDHELD AMBIENT SOUND & GENERATIVE AUDIO CONSOLE
+# AETHER-01 // LIVE REALM RADIO · 50 PROCEDURAL STATIONS
 
-A mobile-first, retro handheld hardware-inspired procedural white noise machine and generative ambient music synthesizer built with the native Web Audio API.
+A mobile-first, offline-capable Progressive Web App blending the tactile hardware aesthetic of **FOLIO-01**, **AA-2400**, and a **classic Game Boy** into a 50-station global UTC-synchronized procedural soundscape & generative music radio.
 
 **Live PWA:** https://lynxxes.github.io/aether-01/
 
 ### Highlights
-- **100% Procedural Audio Engine:** Zero external audio files, zero MP3 loops, zero API keys — runs completely offline.
-- **144 Independent Hardware Combos (12 Chassis × 12 LCD Screens):** Switch inside the in-LCD `SYS` OS menu or shuffle live with `COMBO ✦`:
-  - **12 Chassis Finishes:** `OBSIDIAN`, `ARCHIVAL`, `WALNUT`, `CERAMIC`, `OLIVE DRAB`, `COBALT`, `CRIMSON`, `TITANIUM`, `MUSTARD`, `FOREST`, `ATOMIC`, `COPPER`
-  - **12 LCD Screen Themes:** `SAGE LCD`, `AMBER CRT`, `PAPER E-INK`, `GAME DMG`, `CRIMSON LED`, `ICE EL`, `PHOSPHOR P1`, `MONO SILVER`, `VFD TEAL`, `SUNSET GOLD`, `PLASMA`, `MIDNIGHT`
-- **4 Procedural Ambient Rollers:** `NOISE` (White / Pink / Brown / Fan Hum), `RAIN` (Soft Drizzle / Heavy Downpour / Roof Tin / Distant Thunder), `NATURE` (Night Forest / Pine Wind / Crickets / Ocean Surf), and `HEARTH` (Crackling Fire / Vinyl Crackle / Train Cabin / Creek).
-- **5 Generative Music Banks:** `WORSHIP`, `LO-FI`, `PADS`, `PIANO`, and **`8-BIT`** (procedural 25%/12.5% duty-cycle pulse arpeggios, NES triangle bass, pentatonic pulse lead, and retro chip percussion) with key (`C / D / F / G / A`), drift (`SLOW / MED / STILL`), and algorithmic stereo convolver reverb + delay.
-- **15 Curated Procedural Presets + Live Randomizer (`RAND MIX`):** Includes `13 8-BIT NOCTURNE`, `14 PIXEL CAMPFIRE`, and `15 DMG CLOUDSCAPE`, plus custom user memory & JSON export/import.
-- **Retro Handheld Hardware Controls:** Recessed dot-matrix LCD with live oscilloscope & in-LCD `SYS` OS, ribbed vertical & brass-capped horizontal rollers, knurled central `WARMTH // LPF` rotary tuner, wide crimson `LIVE PLAY / PAUSE` bar (1.5s soft fade), and a 4-digit rolling mechanical odometer Sleep Timer with 60s automatic master fade-out.
+- **50 Unique Video-Game-Area Live Stations (`STN 001` – `STN 050`) across 6 Realm Banks:**
+  - **WATCH & HEARTH (`001–009`):** *Keeping Watch*, *By The Hearth*, *Iron & Anvil*, *Timber Lodge*, *Highland Outpost*, *Campfire Frontier*, *Whiskey & Vinyl*, *Ranger Tower*, *Night Garrison*
+  - **CITY & LO-FI (`010–018`):** *City Lo-Fi*, *Midnight Diner*, *Subway Line 04*, *Skyline Overlook*, *Tape Deck Loft*, *Night Garage*, *Jazz Balcony*, *Express Sleeper*, *Downtown 3AM*
+  - **8-BIT & GAMER (`019–027`):** *City 8-Bit*, *Pixel Tavern*, *Overworld Meadow*, *Save Room Sanctuary*, *Dungeon Torchlight*, *Starport 1989*, *Cartridge Rain*, *Boss Campfire*, *Orbital Bridge*
+  - **STUDY & FOCUS (`028–035`):** *Archival Library*, *Rainy Study*, *Candlelit Desk*, *Conservatory*, *Deep Work Lab*, *Pixel Pomodoro*, *Morning Roastery*, *Quiet Scriptorium*
+  - **SANCTUARY (`036–042`):** *Upper Room*, *Stone Abbey*, *Still Waters*, *Cedar Porch*, *Dawn Chapel*, *Quiet Harbor*, *Thunder Shelter*
+  - **WILDERNESS (`043–050`):** *Pine Ridge Wind*, *Forest Brook*, *Coastal Drift*, *North Wind Pass*, *Deep Ocean Night*, *Cabin Thunderstorm*, *Midnight Crickets*, *Deep Sleep Wind*
+- **Global UTC Clock-Synced Live Radio (Zero Servers):** Every station uses a deterministic Mulberry32 PRNG seeded by `(stationNumber, globalUtcBarIndex)` so listeners tuning into the same station hear the same bar, chords, and notes together in real time.
+- **100% Procedural Web Audio Engine:** Acoustic fingerstyle guitar, medieval RPG lute, 8-bit chiptune (25%/12.5% duty-cycle pulse + NES triangle bass + chip drums), lo-fi Rhodes + tape wobble, felt piano, shimmering worship pads, ambient drones, plus silky, non-harsh wind, window rain, fireplace, forge, city, retro city 8-bit FX, clockwork, ocean, and starship layers.
+- **144 Independent Hardware Combos (`12 Chassis × 12 LCD Screens`):** Switch inside the in-LCD `SYS` OS or tap the Game Boy `A` (`COMBO`) button to shuffle.
+- **Game Boy × AA-2400 Controls:** 6 chamfered Realm Bank pads, vertical `SCAN / TUNE` ribbed thumbwheel roller, molded Game Boy Cross D-Pad, knurled central Rotary Station Tuner with `OK` favorite bookmarking, tilted Game Boy `B` (`RAND`) & `A` (`COMBO`) buttons, crimson `LIVE PLAY / PAUSE` bar (1.5s soft fade), and a 4-digit rolling mechanical odometer Sleep Timer with 60-second automatic master fade-out.
