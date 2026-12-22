@@ -17,6 +17,7 @@ import {
   formatHz
 } from './audio-engine.js';
 import { STATION_PIXEL_ART } from './pixel-art.js';
+import { AetherTelemetry, getTelemetryBaseUrl } from './telemetry.js';
 
 const STORAGE_KEY = 'aether01_gb50_v4';
 const WARMTH_STEPS = [
@@ -66,10 +67,10 @@ function loadState() {
 let state = loadState();
 
 // In-LCD Game Boy OS navigation state (100% D-Pad + A/B driven)
-let uiMode = 'live'; // 'live' | 'sys-main' | 'sys-fav'
-let sysCursor = 0;   // 0..8 in sys-main
+let uiMode = 'live'; // 'live' | 'sys-main' | 'sys-fav' | 'sys-stats'
+let sysCursor = 0;   // 0..9 in sys-main
 let favCursor = 0;   // 0..favorites.length-1 in sys-fav
-const SYS_MAIN_COUNT = 9;
+const SYS_MAIN_COUNT = 10;
 
 // Sleep timer runtime state
 let timerStepIdx = 0;
@@ -90,6 +91,22 @@ function currentBankIndex() {
   const idx = REALM_BANKS.findIndex((b) => b.id === stn.bank);
   return idx >= 0 ? idx : 0;
 }
+
+const telemetry = new AetherTelemetry(() => {
+  const stn = currentStation();
+  const thIdx = CURATED_THEMES.findIndex((t) => t.chassis === state.chassis && t.lcd === state.lcd);
+  return {
+    stationNum: stn.num,
+    stationName: stn.name,
+    bank: stn.bank,
+    bit: stn.bit || 16,
+    style: stn.music ? stn.music.style : 'pure-fx',
+    chassis: state.chassis,
+    lcd: state.lcd,
+    themeId: thIdx >= 0 ? CURATED_THEMES[thIdx].id : 'custom',
+    isPlaying: audio.isPlaying
+  };
+});
 
 // ============================================================================
 // DOM REFERENCES
@@ -128,6 +145,7 @@ const dom = {
   sysHeaderTitle: $('sys-header-title'),
   sysMainMenu: $('sys-main-menu'),
   sysFavMenu: $('sys-fav-menu'),
+  sysStatsMenu: $('sys-stats-menu'),
   sysToast: $('sys-toast'),
   sysHintBar: $('sys-hint-bar'),
 
@@ -227,6 +245,7 @@ function cycleSleepTimer() {
   audio.setSleepFadeRatio(1.0);
   renderOdometer();
   if (timerRemainingSec > 0) {
+    telemetry.recordSleepTimer();
     timerInterval = setInterval(tickSleepTimer, 1000);
   }
 }
@@ -253,13 +272,14 @@ function tickSleepTimer() {
     timerStepIdx = 0;
     audio.pause();
     syncTransportUI();
+    telemetry.recordTransport(false);
     dom.lcdSleep.textContent = 'SLP: DONE';
     setTimeout(() => { if (timerRemainingSec === 0) renderOdometer(); }, 3000);
   }
 }
 
 // ============================================================================
-// 12 CHASSIS × 12 LCD SCREEN THEMES (144 HARDWARE COMBOS)
+// 15 CHASSIS × 15 LCD SCREEN THEMES (225 HARDWARE COMBOS)
 // ============================================================================
 function applyHardwareThemes() {
   const ch = CHASSIS_THEMES.find((t) => t.id === state.chassis) || CHASSIS_THEMES[0];
@@ -283,6 +303,7 @@ function cycleCuratedTheme(dir) {
   state.lcd = next.lcd;
   applyHardwareThemes();
   saveState();
+  telemetry.recordThemeChange();
   showSysToast(`THEME: ${next.name} — ${next.sub.toUpperCase()}`);
 }
 
@@ -292,6 +313,7 @@ function cycleChassis(dir) {
   state.chassis = next.id;
   applyHardwareThemes();
   saveState();
+  telemetry.recordThemeChange();
   showSysToast(`CHASSIS: ${next.name} — ${next.sub.toUpperCase()}`);
 }
 
@@ -301,6 +323,7 @@ function cycleLcd(dir) {
   state.lcd = next.id;
   applyHardwareThemes();
   saveState();
+  telemetry.recordThemeChange();
   showSysToast(`LCD: ${next.name} — ${next.sub.toUpperCase()}`);
 }
 
@@ -311,6 +334,7 @@ function shuffleCombo() {
   state.lcd = lc.id;
   applyHardwareThemes();
   saveState();
+  telemetry.recordThemeChange();
   showSysToast(`COMBO: ${ch.name} + ${lc.name}`);
 }
 
@@ -330,6 +354,7 @@ function tuneToIndex(idx, playSound = true) {
   renderOdometer();
   saveState();
   updateMediaSession();
+  if (changed) telemetry.recordTune();
 }
 
 function jumpToBank(bankIdx, playSound = true) {
@@ -453,6 +478,24 @@ function showSysToast(msg) {
   dom.sysToast.textContent = msg;
 }
 
+function formatShortDuration(sec) {
+  const s = Math.max(0, Math.floor(Number(sec) || 0));
+  if (s < 60) return `${s}S`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}M ${String(s % 60).padStart(2, '0')}S`;
+  const h = Math.floor(m / 60);
+  return `${h}H ${String(m % 60).padStart(2, '0')}M`;
+}
+
+function openStatsDashboard() {
+  const base = getTelemetryBaseUrl();
+  const target = (location.protocol === 'file:' && base)
+    ? `${base}/stats.html`
+    : './stats.html';
+  showSysToast('OPENING LIVE STATS DASHBOARD...');
+  window.location.href = target;
+}
+
 function setUiMode(mode) {
   uiMode = mode;
   const inSys = mode !== 'live';
@@ -461,6 +504,7 @@ function setUiMode(mode) {
   dom.lcdViewSys.hidden = !inSys;
   dom.sysMainMenu.hidden = mode !== 'sys-main';
   dom.sysFavMenu.hidden = mode !== 'sys-fav';
+  if (dom.sysStatsMenu) dom.sysStatsMenu.hidden = mode !== 'sys-stats';
 
   // Dynamically update physical B / A button sub-labels for clarity
   if (mode === 'live') {
@@ -479,6 +523,16 @@ function setUiMode(mode) {
     dom.sysHintBar.innerHTML = '<span>▲▼:MOVE</span><span>A:TUNE</span><span>B:BACK</span><span>SEL:EXIT</span>';
     favCursor = Math.min(favCursor, Math.max(0, state.favorites.length - 1));
     renderSysFavMenu();
+  } else if (mode === 'sys-stats') {
+    dom.lblGbB.textContent = 'BACK';
+    dom.lblGbA.textContent = 'OPEN';
+    dom.sysHeaderTitle.textContent = 'SYS // LIVE BROADCAST STATS';
+    dom.sysHintBar.innerHTML = '<span>A:FULL STATS</span><span>B:BACK</span><span>SEL:EXIT</span>';
+    showSysToast('PRESS A TO OPEN FULL LIVE DASHBOARD');
+    renderSysStatsMenu();
+    telemetry.fetchPublicPulse().then(() => {
+      if (uiMode === 'sys-stats') renderSysStatsMenu();
+    });
   }
 }
 
@@ -495,6 +549,9 @@ function renderSysMainMenu() {
   const themeVal = th
     ? `◄ ${th.name} ${String(thIdx + 1).padStart(2, '0')}/${CURATED_THEMES.length} ►`
     : `◄ CUSTOM MIX ►`;
+  const liveTag = telemetry.liveWorld.online && telemetry.liveWorld.liveListeners > 0
+    ? `${telemetry.liveWorld.liveListeners} ON · A ▸`
+    : 'DASHBOARD · A ▸';
 
   const rows = [
     { label: 'THEME',      val: themeVal },
@@ -505,10 +562,11 @@ function renderSysMainMenu() {
     { label: 'CLICKS',     val: `◄ ${state.uiClicks ? 'ON' : 'OFF'} ►` },
     { label: 'SHUFFLE',    val: `[ ${totalCombos} COMBOS · A ]` },
     { label: 'FAVORITES',  val: `[ ${state.favorites.length} SAVED · A ▸ ]` },
+    { label: 'LIVE STATS', val: `[ ${liveTag} ]` },
     { label: 'RESET ALL',  val: '[ DEFAULTS · A ]' }
   ];
 
-  // Clean 8-row sliding window so all 9 SYS rows stay crisp with zero overflow on compact screens
+  // Clean 8-row sliding window so all 10 SYS rows stay crisp with zero overflow on compact screens
   const maxVis = 8;
   const start = Math.max(0, Math.min(sysCursor - (maxVis - 1), rows.length - maxVis));
   const visible = rows.slice(start, start + maxVis);
@@ -520,6 +578,40 @@ function renderSysMainMenu() {
     el.className = `os-row${actualIdx === sysCursor ? ' selected' : ''}`;
     el.innerHTML = `<span class="os-row-left"><span>${actualIdx === sysCursor ? '▸' : ' '}</span><span>${r.label}</span></span><span class="os-row-val">${r.val}</span>`;
     dom.sysMainMenu.appendChild(el);
+  });
+}
+
+function renderSysStatsMenu() {
+  if (!dom.sysStatsMenu) return;
+  const w = telemetry.liveWorld;
+  const p = telemetry.personal;
+  let topStnLabel = '—';
+  let topSec = 0;
+  for (const [code, sec] of Object.entries(p.stationSec || {})) {
+    if (sec > topSec) {
+      topSec = sec;
+      const found = STATIONS.find((s) => s.code === code);
+      topStnLabel = found ? `${found.code} ${found.name.slice(0, 12)}` : `STN ${code}`;
+    }
+  }
+
+  const rows = [
+    { label: 'WORLD ONLINE', val: w.online ? `${w.liveListeners} ON · ${w.livePlaying} AIR` : 'SYNCING...' },
+    { label: 'STNS ON AIR',  val: w.online ? `${w.activeStationsCount} / 50 LIVE` : '—' },
+    { label: 'PEAK CONCUR',  val: w.online ? `${w.peakConcurrent} LISTENERS` : '—' },
+    { label: 'DISCOVERED',   val: `${(p.stationsDiscovered || []).length} / 50 STNS` },
+    { label: 'YOUR TIME',    val: formatShortDuration(p.totalListenSec) },
+    { label: 'YOUR CLICKS',  val: `${p.totalClicks || 0} PRESSES` },
+    { label: 'YOUR TOP STN', val: topStnLabel },
+    { label: 'FULL STATS',   val: '[ OPEN PAGE · A ▸ ]', highlight: true }
+  ];
+
+  dom.sysStatsMenu.innerHTML = '';
+  rows.forEach((r) => {
+    const el = document.createElement('div');
+    el.className = `os-row${r.highlight ? ' selected' : ''}`;
+    el.innerHTML = `<span class="os-row-left"><span>${r.highlight ? '▸' : '·'}</span><span>${r.label}</span></span><span class="os-row-val">${r.val}</span>`;
+    dom.sysStatsMenu.appendChild(el);
   });
 }
 
@@ -578,6 +670,9 @@ function handleSysAdjust(dir) {
     setUiMode('sys-fav');
     return;
   } else if (sysCursor === 8) {
+    setUiMode('sys-stats');
+    return;
+  } else if (sysCursor === 9) {
     state = createDefaultState();
     audio.uiClicksEnabled = state.uiClicks;
     audio.setQuality(state.quality);
@@ -616,6 +711,7 @@ function bindTactileButton(el, soundType, hapticPattern = 10) {
     haptic(hapticPattern);
     audio.ensureContext();
     audio.playUiClick(soundType);
+    telemetry.recordClick();
   });
   const onUp = () => {
     if (!isDown) return;
@@ -654,7 +750,9 @@ function bindHardwareControls() {
     audio.ensureContext();
     await audio.togglePlay();
     audio.playUiClick(turningOn ? 'powerOn' : 'powerOff');
+    telemetry.recordClick();
     syncTransportUI();
+    telemetry.recordTransport(audio.isPlaying);
   });
 
   // 2. Game Boy Horizontal 6-Bank Plastic Thumbwheel directly under LCD
@@ -736,7 +834,7 @@ function bindHardwareControls() {
       tuneToIndex(state.stationIndex - 1, false);
     } else if (uiMode === 'sys-main') {
       handleSysAdjust(-1);
-    } else if (uiMode === 'sys-fav') {
+    } else if (uiMode === 'sys-fav' || uiMode === 'sys-stats') {
       setUiMode('sys-main');
     }
   });
@@ -756,6 +854,7 @@ function bindHardwareControls() {
     if (uiMode === 'live') {
       let rnd = Math.floor(Math.random() * STATIONS.length);
       if (rnd === state.stationIndex) rnd = (rnd + 1) % STATIONS.length;
+      telemetry.recordRandomRoll();
       tuneToIndex(rnd, false);
     } else if (uiMode === 'sys-main') {
       handleSysAdjust(1);
@@ -767,6 +866,8 @@ function bindHardwareControls() {
       } else {
         setUiMode('sys-main');
       }
+    } else if (uiMode === 'sys-stats') {
+      openStatsDashboard();
     }
   });
 
@@ -774,7 +875,7 @@ function bindHardwareControls() {
     audio.ensureContext();
     if (uiMode === 'live') {
       toggleFavoriteCurrent();
-    } else if (uiMode === 'sys-fav') {
+    } else if (uiMode === 'sys-fav' || uiMode === 'sys-stats') {
       setUiMode('sys-main');
     } else if (uiMode === 'sys-main') {
       setUiMode('live');
@@ -926,13 +1027,16 @@ function updateMediaSession() {
 
 function initMediaAndSw() {
   audio.onBackgroundTick = () => tickSleepTimer();
-  audio.onExternalTransport = () => syncTransportUI();
+  audio.onExternalTransport = () => {
+    syncTransportUI();
+    telemetry.recordTransport(audio.isPlaying);
+  };
 
   if ('mediaSession' in navigator) {
     try {
-      navigator.mediaSession.setActionHandler('play', async () => { await audio.play(); syncTransportUI(); });
-      navigator.mediaSession.setActionHandler('pause', () => { audio.pause(); syncTransportUI(); });
-      navigator.mediaSession.setActionHandler('stop', () => { audio.pause(); syncTransportUI(); });
+      navigator.mediaSession.setActionHandler('play', async () => { await audio.play(); syncTransportUI(); telemetry.recordTransport(true); });
+      navigator.mediaSession.setActionHandler('pause', () => { audio.pause(); syncTransportUI(); telemetry.recordTransport(false); });
+      navigator.mediaSession.setActionHandler('stop', () => { audio.pause(); syncTransportUI(); telemetry.recordTransport(false); });
       navigator.mediaSession.setActionHandler('previoustrack', () => tuneToIndex(state.stationIndex - 1, false));
       navigator.mediaSession.setActionHandler('nexttrack', () => tuneToIndex(state.stationIndex + 1, false));
     } catch (_) {}
@@ -963,6 +1067,7 @@ function init() {
   syncTransportUI();
   bindHardwareControls();
   initMediaAndSw();
+  telemetry.start();
   startVisualLoops();
 
   let resizeRaf = 0;

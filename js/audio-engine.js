@@ -473,6 +473,14 @@ export class AetherStationEngine {
     this.musicBus = ctx.createGain();
     this.musicBus.gain.value = 0.82;
 
+    // Dedicated handheld percussion & drum bus (bypasses dark master LPF so snares, hats & kicks punch cleanly!)
+    this.drumBus = ctx.createGain();
+    this.drumBus.gain.value = 1.25;
+    this.drumFilter = ctx.createBiquadFilter();
+    this.drumFilter.type = 'lowpass';
+    this.drumFilter.frequency.value = 7400;
+    this.drumFilter.Q.value = 0.7;
+
     this.masterFilter = ctx.createBiquadFilter();
     this.masterFilter.type = 'lowpass';
     this.masterFilter.frequency.value = filterPercentToHz(68);
@@ -502,6 +510,8 @@ export class AetherStationEngine {
     this.envBus.connect(this.masterFilter);
     this.musicBus.connect(this.masterFilter);
     this.masterFilter.connect(this.masterComp);
+    this.drumBus.connect(this.drumFilter);
+    this.drumFilter.connect(this.masterComp);
     this.masterComp.connect(this.sleepFadeGain);
     this.sleepFadeGain.connect(this.transportGain);
     this.transportGain.connect(this.analyser);
@@ -2114,12 +2124,16 @@ export class AetherStationEngine {
 
   // ==========================================================================
   // 7-KIT AUTHENTIC 8-BIT (DMG/NES LFSR) & 16-BIT (SNES/SP-404) DRUM ENGINE
+  // Routed via dedicated this.drumBus so beats stay crisp & punchy in the mix!
   // ==========================================================================
   _scheduleHandheldDrum(time, step, beatBarIdx, kit, is8Bit, gainScale, eighthDur = 0.35) {
     const ctx = this.ctx;
+    const out = this.drumBus || this.musicBus;
     const noiseBuf = this.buffers.lfsr;
     const metalBuf = this.buffers.lfsr7;
     const isFillBar = (beatBarIdx % 4) === 3;
+    // Floor drum gain so softer music levels never bury the rhythm track
+    const g = Math.max(0.78, gainScale);
 
     // Punchy Kick (8-bit stepped Wave-RAM drop vs 16-bit warm sub + woody beater click)
     const triggerKick = (t, freqStart, freqEnd, vel, dur) => {
@@ -2130,35 +2144,35 @@ export class AetherStationEngine {
       osc.frequency.exponentialRampToValueAtTime(freqEnd, t + dur * 0.62);
       const env = ctx.createGain();
       env.gain.setValueAtTime(0.0001, t);
-      env.gain.linearRampToValueAtTime(vel * gainScale, t + 0.004);
+      env.gain.linearRampToValueAtTime(vel * g, t + 0.004);
       env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      osc.connect(env); env.connect(this.musicBus);
+      osc.connect(env); env.connect(out);
       osc.start(t); osc.stop(t + dur + 0.02);
 
-      // Subtle beater / chip attack transient so kick reads crisply on mobile speakers
+      // Crisp beater / chip attack transient so kick reads clearly on phone speakers
       const atk = ctx.createBufferSource();
       atk.buffer = noiseBuf;
       const bp = ctx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.frequency.value = is8Bit ? 1150 : 720;
-      bp.Q.value = 1.6;
+      bp.frequency.value = is8Bit ? 1250 : 820;
+      bp.Q.value = 1.5;
       const aEnv = ctx.createGain();
-      aEnv.gain.setValueAtTime(vel * (is8Bit ? 0.16 : 0.12) * gainScale, t);
-      aEnv.gain.exponentialRampToValueAtTime(0.0001, t + 0.014);
-      atk.connect(bp); bp.connect(aEnv); aEnv.connect(this.musicBus);
-      atk.start(t, (step * 0.11) % 1.4); atk.stop(t + 0.018);
+      aEnv.gain.setValueAtTime(vel * (is8Bit ? 0.24 : 0.18) * g, t);
+      aEnv.gain.exponentialRampToValueAtTime(0.0001, t + 0.016);
+      atk.connect(bp); bp.connect(aEnv); aEnv.connect(out);
+      atk.start(t, (step * 0.11) % 1.4); atk.stop(t + 0.02);
     };
 
-    // Layered Snare (tonal drum shell snap + filtered LFSR wire crack)
+    // Layered Snare (punchy drum shell snap + crisp filtered LFSR wire crack)
     const triggerSnare = (t, buf, freq, Q, vel, dur, withBody = true, sendRev = true) => {
       const src = ctx.createBufferSource();
       src.buffer = buf;
       const bp = ctx.createBiquadFilter();
       bp.type = 'bandpass'; bp.frequency.value = freq; bp.Q.value = Q;
       const env = ctx.createGain();
-      env.gain.setValueAtTime(vel * gainScale, t);
+      env.gain.setValueAtTime(vel * g, t);
       env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      src.connect(bp); bp.connect(env); env.connect(this.musicBus);
+      src.connect(bp); bp.connect(env); env.connect(out);
       if (sendRev) env.connect(this.reverbSend);
       src.start(t, (step * 0.17) % 1.5); src.stop(t + dur + 0.02);
 
@@ -2166,17 +2180,17 @@ export class AetherStationEngine {
         const body = ctx.createOscillator();
         if (is8Bit) body.setPeriodicWave(this.waveTri4);
         else body.type = 'triangle';
-        body.frequency.setValueAtTime(is8Bit ? 255 : 210, t);
-        body.frequency.exponentialRampToValueAtTime(118, t + 0.048);
+        body.frequency.setValueAtTime(is8Bit ? 265 : 220, t);
+        body.frequency.exponentialRampToValueAtTime(120, t + 0.052);
         const bEnv = ctx.createGain();
-        bEnv.gain.setValueAtTime(vel * 0.78 * gainScale, t);
-        bEnv.gain.exponentialRampToValueAtTime(0.0001, t + 0.068);
-        body.connect(bEnv); bEnv.connect(this.musicBus);
-        body.start(t); body.stop(t + 0.075);
+        bEnv.gain.setValueAtTime(vel * 0.85 * g, t);
+        bEnv.gain.exponentialRampToValueAtTime(0.0001, t + 0.075);
+        body.connect(bEnv); bEnv.connect(out);
+        body.start(t); body.stop(t + 0.082);
       }
     };
 
-    // Crisp Closed / Open Handheld Hi-Hat
+    // Crisp Closed / Open Handheld Hi-Hat & Ride
     const triggerHat = (t, buf, hpFreq, vel, dur, panVal = 0.15) => {
       const src = ctx.createBufferSource();
       src.buffer = buf;
@@ -2185,9 +2199,9 @@ export class AetherStationEngine {
       const pan = ctx.createStereoPanner();
       pan.pan.value = panVal;
       const env = ctx.createGain();
-      env.gain.setValueAtTime(vel * gainScale, t);
+      env.gain.setValueAtTime(vel * g, t);
       env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      src.connect(hp); hp.connect(pan); pan.connect(env); env.connect(this.musicBus);
+      src.connect(hp); hp.connect(pan); pan.connect(env); env.connect(out);
       src.start(t, (step * 0.23) % 1.2); src.stop(t + dur + 0.015);
     };
 
@@ -2201,9 +2215,9 @@ export class AetherStationEngine {
       pan.pan.value = panVal;
       const env = ctx.createGain();
       env.gain.setValueAtTime(0.0001, t);
-      env.gain.linearRampToValueAtTime(vel * gainScale, t + 0.006);
+      env.gain.linearRampToValueAtTime(vel * g, t + 0.006);
       env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      osc.connect(pan); pan.connect(env); env.connect(this.musicBus); env.connect(this.reverbSend);
+      osc.connect(pan); pan.connect(env); env.connect(out); env.connect(this.reverbSend);
       osc.start(t); osc.stop(t + dur + 0.02);
     };
 
@@ -2211,27 +2225,23 @@ export class AetherStationEngine {
     if (kit === 'gb-boom') {
       const ghostKick = (step === 3 && beatBarIdx % 2 === 1);
       if (step === 0 || step === 5 || ghostKick) {
-        triggerKick(time, is8Bit ? 185 : (ghostKick ? 98 : 130), 42, ghostKick ? 0.20 : 0.36, 0.17);
+        triggerKick(time, is8Bit ? 190 : (ghostKick ? 105 : 138), 42, ghostKick ? 0.36 : 0.62, 0.18);
       }
-      // Classic dusty lo-fi 16th-note double-kick pickup leading into bar 1 on fill bars
       if (step === 7 && isFillBar) {
-        triggerKick(time + eighthDur * 0.48, is8Bit ? 155 : 112, 44, 0.20, 0.12);
+        triggerKick(time + eighthDur * 0.48, is8Bit ? 160 : 118, 44, 0.36, 0.13);
       }
       if (step === 2 || step === 6) {
-        // Punchy layered lo-fi snare + slightly loose micro-clap layer (+11ms)
-        triggerSnare(time, noiseBuf, is8Bit ? 2050 : 1480, 0.95, 0.155, is8Bit ? 0.072 : 0.095, true, true);
-        triggerSnare(time + 0.011, is8Bit ? metalBuf : noiseBuf, is8Bit ? 2900 : 2100, 1.4, 0.068, 0.055, false, true);
+        triggerSnare(time, noiseBuf, is8Bit ? 2150 : 1620, 0.9, 0.38, is8Bit ? 0.078 : 0.105, true, true);
+        triggerSnare(time + 0.011, is8Bit ? metalBuf : noiseBuf, is8Bit ? 3100 : 2300, 1.3, 0.18, 0.06, false, true);
       }
-      // Swung 8th hi-hats + soft open-hat breath on step 7 of even bars
       if (step === 7 && beatBarIdx % 2 === 0) {
-        triggerHat(time, is8Bit ? metalBuf : noiseBuf, 4400, 0.056, 0.12, 0.22);
+        triggerHat(time, is8Bit ? metalBuf : noiseBuf, 4100, 0.16, 0.135, 0.22);
       } else {
         const isOff = step % 2 === 1;
-        triggerHat(time, is8Bit ? metalBuf : noiseBuf, isOff ? 4800 : 3800, isOff ? 0.052 : 0.028, isOff ? 0.036 : 0.022, isOff ? 0.2 : -0.1);
+        triggerHat(time, is8Bit ? metalBuf : noiseBuf, isOff ? 4500 : 3600, isOff ? 0.145 : 0.082, isOff ? 0.042 : 0.026, isOff ? 0.2 : -0.1);
       }
-      // Subtle 8-bit tom fill on bar 4 turnaround
       if (is8Bit && isFillBar && step === 7) {
-        triggerTom(time, 230, 125, 0.16, 0.11, -0.25);
+        triggerTom(time, 235, 120, 0.34, 0.12, -0.25);
       }
       return;
     }
@@ -2239,30 +2249,28 @@ export class AetherStationEngine {
     // 2. GB-CHILL: Smooth 8-Bit / 16-Bit Downtempo Chillhop (Kick + Rimshot + Shaker)
     if (kit === 'gb-chill') {
       if (step === 0 || step === 5) {
-        triggerKick(time, is8Bit ? 165 : 118, 44, 0.30, 0.15);
+        triggerKick(time, is8Bit ? 170 : 124, 44, 0.54, 0.16);
       }
       if (step === 2 || step === 6) {
-        // Crisp woody rimshot + soft brushed air
-        triggerTom(time, is8Bit ? 920 : 780, is8Bit ? 440 : 340, 0.12, 0.026, 0.14);
-        triggerSnare(time, noiseBuf, 1800, 1.3, 0.055, 0.062, false, true);
+        triggerTom(time, is8Bit ? 940 : 800, is8Bit ? 430 : 340, 0.30, 0.032, 0.14);
+        triggerSnare(time, noiseBuf, 1950, 1.15, 0.18, 0.072, false, true);
       }
-      triggerHat(time, is8Bit ? metalBuf : noiseBuf, 4500, step % 2 === 1 ? 0.038 : 0.020, 0.032, step % 2 === 0 ? -0.18 : 0.18);
+      triggerHat(time, is8Bit ? metalBuf : noiseBuf, 4200, step % 2 === 1 ? 0.125 : 0.068, 0.036, step % 2 === 0 ? -0.18 : 0.18);
       return;
     }
 
     // 3. GB-CHIP: Authentic DMG-01 / NES 8-Bit Adventure Drum Track + Tom Fills!
     if (kit === 'gb-chip') {
       if (step === 0 || step === 4 || (step === 7 && beatBarIdx % 2 === 1)) {
-        triggerKick(time, 195, 46, step === 7 ? 0.20 : 0.30, 0.105);
+        triggerKick(time, 200, 46, step === 7 ? 0.36 : 0.54, 0.11);
       }
       if (step === 2 || step === 6) {
-        triggerSnare(time, noiseBuf, 2450, 0.85, 0.13, 0.06, true, false);
+        triggerSnare(time, noiseBuf, 2500, 0.85, 0.34, 0.068, true, false);
       } else if (step % 2 === 1) {
-        triggerHat(time, metalBuf, 5100, 0.048, 0.025, 0.18);
+        triggerHat(time, metalBuf, 4800, 0.145, 0.028, 0.18);
       }
-      // Classic 8-bit descending tom fill on every 4th bar
       if (isFillBar && (step === 6 || step === 7)) {
-        triggerTom(time + eighthDur * 0.45, step === 6 ? 270 : 185, step === 6 ? 150 : 95, 0.18, 0.095, step === 6 ? -0.25 : 0.25);
+        triggerTom(time + eighthDur * 0.45, step === 6 ? 275 : 190, step === 6 ? 150 : 95, 0.38, 0.105, step === 6 ? -0.25 : 0.25);
       }
       return;
     }
@@ -2270,30 +2278,29 @@ export class AetherStationEngine {
     // 4. GB-BRUSH: Warm Cozy Acoustic Brush & Soft Thump
     if (kit === 'gb-brush') {
       if (step === 0 || (step === 4 && beatBarIdx % 2 === 0) || (step === 5 && beatBarIdx % 2 === 1)) {
-        triggerKick(time, is8Bit ? 135 : 94, 42, 0.20, 0.14);
+        triggerKick(time, is8Bit ? 140 : 102, 42, 0.42, 0.15);
       }
       if (step === 2 || step === 6) {
-        triggerSnare(time, noiseBuf, 1380, 0.75, 0.068, 0.095, false, true);
+        triggerSnare(time, noiseBuf, 1520, 0.72, 0.21, 0.11, false, true);
       }
       if (step % 2 === 1) {
-        triggerHat(time, is8Bit ? metalBuf : noiseBuf, 3700, 0.028, 0.042, 0.16);
+        triggerHat(time, is8Bit ? metalBuf : noiseBuf, 3500, 0.095, 0.048, 0.16);
       }
       return;
     }
 
-    // 5. GB-JAZZ: Handheld Swung Ride Cymbal, Soft Rim & Brushed Snare
+    // 5. GB-JAZZ: Handheld Swung Ride Cymbal, Crisp Rim & Brushed Snare
     if (kit === 'gb-jazz') {
       if (step === 0 || (step === 5 && isFillBar)) {
-        triggerKick(time, 94, 46, 0.19, 0.13);
+        triggerKick(time, 100, 46, 0.38, 0.14);
       }
-      // Iconic "spang-a-lang" jazz ride on 0, 2, 3, 4, 6, 7
       if (step === 0 || step === 2 || step === 3 || step === 4 || step === 6 || step === 7) {
         const accent = (step === 2 || step === 6);
-        triggerHat(time, metalBuf, 4300, accent ? 0.056 : 0.032, accent ? 0.072 : 0.036, 0.28);
+        triggerHat(time, metalBuf, 3900, accent ? 0.175 : 0.105, accent ? 0.085 : 0.042, 0.28);
       }
       if (step === 2 || step === 6) {
-        triggerTom(time, 820, 360, 0.095, 0.022, -0.15);
-        triggerSnare(time, noiseBuf, 1600, 1.1, 0.048, 0.065, false, true);
+        triggerTom(time, 840, 360, 0.25, 0.026, -0.15);
+        triggerSnare(time, noiseBuf, 1750, 1.0, 0.16, 0.078, false, true);
       }
       return;
     }
@@ -2301,25 +2308,25 @@ export class AetherStationEngine {
     // 6. GB-MARCH: Distant Watchtower / Dungeon Frame-Drum & Tom Pulse
     if (kit === 'gb-march') {
       if (step === 0 || step === 4) {
-        triggerKick(time, step === 0 ? 118 : 96, 46, step === 0 ? 0.26 : 0.18, 0.18);
+        triggerKick(time, step === 0 ? 124 : 102, 46, step === 0 ? 0.50 : 0.36, 0.19);
       }
       if (step === 6 || (step === 7 && isFillBar)) {
-        triggerSnare(time, noiseBuf, is8Bit ? 1850 : 1220, 1.0, 0.082, 0.068, true, true);
+        triggerSnare(time, noiseBuf, is8Bit ? 1950 : 1380, 0.95, 0.24, 0.082, true, true);
       }
       if (step === 3 && beatBarIdx % 2 === 1) {
-        triggerTom(time, 165, 92, 0.14, 0.13, -0.22);
+        triggerTom(time, 170, 92, 0.32, 0.14, -0.22);
       }
       return;
     }
 
-    // 7. GB-SHAKER: Cozy Handheld Maraca, Clave & Soft Conga/Bongo Percussion
+    // 7. GB-SHAKER: Cozy Handheld Maraca, Clave & Warm Conga/Bongo Percussion
     if (kit === 'gb-shaker') {
-      triggerHat(time, is8Bit ? metalBuf : noiseBuf, 4500, step % 2 === 0 ? 0.034 : 0.020, 0.028, step % 2 === 0 ? -0.24 : 0.24);
+      triggerHat(time, is8Bit ? metalBuf : noiseBuf, 4200, step % 2 === 0 ? 0.12 : 0.072, 0.034, step % 2 === 0 ? -0.24 : 0.24);
       if (step === 0 || step === 3) {
-        triggerTom(time, step === 0 ? 185 : 265, step === 0 ? 120 : 180, 0.14, 0.11, step === 0 ? -0.2 : 0.2);
+        triggerTom(time, step === 0 ? 190 : 275, step === 0 ? 120 : 180, 0.34, 0.12, step === 0 ? -0.2 : 0.2);
       }
       if (step === 2 || step === 5) {
-        triggerTom(time, step === 2 ? 1020 : 1240, step === 2 ? 880 : 1080, 0.072, 0.026, 0.15);
+        triggerTom(time, step === 2 ? 1040 : 1260, step === 2 ? 880 : 1080, 0.20, 0.03, 0.15);
       }
     }
   }

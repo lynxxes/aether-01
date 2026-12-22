@@ -2,16 +2,20 @@
 // AETHER-01 // OFFLINE-FIRST SERVICE WORKER
 // ============================================================================
 
-const CACHE_NAME = 'aether-01-cache-v15';
+const CACHE_NAME = 'aether-01-cache-v17';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
+  './stats.html',
+  './stats.css',
   './manifest.json',
   './js/app.js',
   './js/audio-engine.js',
   './js/presets.js',
   './js/pixel-art.js',
+  './js/telemetry.js',
+  './js/stats.js',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',
   './icons/icon-512.png'
@@ -39,6 +43,11 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/') || url.pathname.endsWith('firebase-applet-config.json')) {
+    return;
+  }
   event.respondWith(
     caches.match(event.request).then((cached) => {
       if (cached) return cached;

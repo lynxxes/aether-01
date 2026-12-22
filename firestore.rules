@@ -1,0 +1,84 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - Collection sessions (ID: anonymous sessionId) -> server-managed live presence:
+//   sessionId: string (8..48), stationNum: number (1..50), stationName: string (<=48),
+//   bank: string (<=24), bit: number (8 or 16), style: string (<=24),
+//   chassis: string (<=32), lcd: string (<=32), themeId: string (<=32),
+//   isPlaying: bool, deviceType: string (<=16), orientation: string (<=16),
+//   installMode: string (<=16), timezone: string (<=64), listenSec: number (>=0),
+//   tuneCount: number (>=0), clicks: number (>=0), startedAt: timestamp, lastSeenAt: timestamp
+// - Collection stats_global (ID: summary) -> server-managed lifetime & aggregate metrics
+// - Collection users (ID: Firebase Auth UID) -> private owner preferences:
+//   uid: string (required, immutable, == userId), displayName: string (optional, <=100),
+//   favorites: list (optional, <=50), chassis: string (optional, <=32),
+//   lcd: string (optional, <=32), createdAt: timestamp (required, immutable),
+//   updatedAt: timestamp (required)
+//
+// Access Matrix:
+// - Collection sessions -> get, list: isAdmin() only; create, update, delete: server Admin SDK only (false)
+// - Collection stats_global -> get, list: isAdmin() only; create, update, delete: server Admin SDK only (false)
+// - Collection users -> get, delete: isOwner(userId); list: false; create: isOwner(userId) with uid == userId and isValidUser;
+//   update: isOwner(userId) with isValidUser and immutable uid & createdAt
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated()
+        && request.auth.token.email == 'colinswags@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'favorites', 'chassis', 'lcd', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid.size() >= 1
+        && data.uid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 100))
+        && (!('favorites' in data) || (data.favorites is list && data.favorites.size() <= 50))
+        && (!('chassis' in data) || (data.chassis is string && data.chassis.size() <= 32))
+        && (!('lcd' in data) || (data.lcd is string && data.lcd.size() <= 32));
+    }
+
+    // Live anonymous listener presence (server Admin SDK writes; owner admin reads)
+    match /sessions/{sessionId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Global aggregate telemetry & leaderboards (server Admin SDK writes; owner admin reads)
+    match /stats_global/{docId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Private per-user preferences & personal profile
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && request.resource.data.uid == userId
+        && request.resource.data.uid == request.auth.uid
+        && isValidUser(request.resource.data);
+      allow update: if isOwner(userId)
+        && isValidUser(request.resource.data)
+        && areImmutableFieldsUnchanged(['uid', 'createdAt']);
+      allow delete: if isOwner(userId);
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "aether-01",
+  "version": "2.0.0",
+  "description": "AETHER-01 Handheld 8-Bit/16-Bit Procedural Music Console & Live Telemetry Server",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.2.0"
+  }
+}

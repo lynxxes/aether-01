@@ -1,0 +1,171 @@
+{
+  "entities": {
+    "LiveSession": {
+      "title": "Live Listener Session",
+      "description": "Server-managed anonymous live presence and session telemetry for an AETHER-01 handheld listener.",
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "description": "Anonymous random session identifier",
+          "maxLength": 48,
+          "pattern": "^[a-zA-Z0-9_-]{8,48}$"
+        },
+        "stationNum": {
+          "type": "number",
+          "description": "Active station number (1-50)"
+        },
+        "stationName": {
+          "type": "string",
+          "description": "Active station display name",
+          "maxLength": 48
+        },
+        "bank": {
+          "type": "string",
+          "description": "Active realm bank ID",
+          "maxLength": 24
+        },
+        "bit": {
+          "type": "number",
+          "description": "Soundchip era (8 or 16)"
+        },
+        "style": {
+          "type": "string",
+          "description": "Music instrument style or pure-fx",
+          "maxLength": 24
+        },
+        "chassis": {
+          "type": "string",
+          "description": "Selected chassis theme ID",
+          "maxLength": 32
+        },
+        "lcd": {
+          "type": "string",
+          "description": "Selected LCD screen theme ID",
+          "maxLength": 32
+        },
+        "themeId": {
+          "type": "string",
+          "description": "Matched curated theme ID or custom",
+          "maxLength": 32
+        },
+        "isPlaying": {
+          "type": "boolean",
+          "description": "Whether live audio is currently ON AIR"
+        },
+        "deviceType": {
+          "type": "string",
+          "description": "mobile, tablet, or desktop",
+          "maxLength": 16
+        },
+        "orientation": {
+          "type": "string",
+          "description": "portrait or landscape",
+          "maxLength": 16
+        },
+        "installMode": {
+          "type": "string",
+          "description": "pwa or browser",
+          "maxLength": 16
+        },
+        "timezone": {
+          "type": "string",
+          "description": "IANA timezone string reported by browser",
+          "maxLength": 64
+        },
+        "listenSec": {
+          "type": "number",
+          "description": "Cumulative listening seconds in this session"
+        },
+        "tuneCount": {
+          "type": "number",
+          "description": "Number of station changes in this session"
+        },
+        "clicks": {
+          "type": "number",
+          "description": "Number of physical hardware clicks in this session"
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Session start timestamp"
+        },
+        "lastSeenAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last heartbeat timestamp"
+        }
+      },
+      "required": ["sessionId", "stationNum", "isPlaying", "startedAt", "lastSeenAt"]
+    },
+    "GlobalStatsSummary": {
+      "title": "Global Telemetry Summary",
+      "description": "Server-aggregated global listening, station, hardware theme, and quirky milestone metrics.",
+      "type": "object",
+      "properties": {
+        "totalSessions": { "type": "number" },
+        "totalTuneEvents": { "type": "number" },
+        "totalButtonClicks": { "type": "number" },
+        "totalListenSeconds": { "type": "number" },
+        "totalSleepTimers": { "type": "number" },
+        "totalRandomRolls": { "type": "number" },
+        "total8BitSeconds": { "type": "number" },
+        "total16BitSeconds": { "type": "number" },
+        "peakConcurrent": { "type": "number" },
+        "nightOwlSessions": { "type": "number" },
+        "pwaSessions": { "type": "number" }
+      },
+      "required": ["totalSessions", "totalListenSeconds"]
+    },
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Private per-user synced AETHER-01 handheld profile and personal stats.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "favorites": {
+          "type": "array",
+          "items": { "type": "number" }
+        },
+        "chassis": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "lcd": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/sessions/{sessionId}": {
+      "schema": "LiveSession",
+      "description": "Server-written active listener presence sessions; readable only by owner admin."
+    },
+    "/stats_global/{docId}": {
+      "schema": "GlobalStatsSummary",
+      "description": "Server-written global telemetry rollups; readable only by owner admin."
+    },
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Private user handheld preferences and personal stats; owner-only read/write."
+    }
+  }
+}

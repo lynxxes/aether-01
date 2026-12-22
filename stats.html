@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#17191d" />
+  <title>AETHER-01 // LIVE BROADCAST TELEMETRY &amp; STATS CONSOLE</title>
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="./stats.css" />
+</head>
+<body>
+  <div class="telemetry-shell">
+    <!-- TOP HARDWARE BAR -->
+    <header class="stats-topbar">
+      <div class="top-brand">
+        <a href="./index.html" class="back-btn" aria-label="Return to AETHER-01 Handheld Console">◄ CONSOLE</a>
+        <div class="title-stack">
+          <h1>AETHER-01 // TELEMETRY</h1>
+          <span class="subtitle">LIVE BROADCAST DIAGNOSTICS &amp; GLOBAL STATION RADAR</span>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <div class="live-status-chip" id="conn-chip">
+          <span class="led-dot" id="conn-led"></span>
+          <span id="conn-label">STANDBY</span>
+        </div>
+        <div class="auth-controls" id="auth-controls">
+          <span class="owner-pill" id="owner-email" hidden></span>
+          <button type="button" class="hw-btn hw-btn-accent" id="btn-signin">SIGN IN WITH GOOGLE</button>
+          <button type="button" class="hw-btn" id="btn-signout" hidden>SIGN OUT</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- EMBEDDED / POPUP FALLBACK OR ERROR BANNER -->
+    <div class="alert-banner" id="alert-banner" role="alert" hidden></div>
+
+    <!-- OWNER AUTH GATE PANEL (SHOWN BEFORE SIGN-IN) -->
+    <section class="auth-gate-card" id="auth-gate">
+      <div class="lcd-panel gate-lcd">
+        <div class="lcd-kicker">OWNER TELEMETRY LINK // FIRESTORE REAL-TIME STREAM</div>
+        <h2>LIVE MISSION CONTROL</h2>
+        <p>Sign in with your owner Google Account to unlock real-time global listener radar, live station activity across all 50 channels, theme &amp; hardware analytics, and quirky console milestones.</p>
+        <div class="gate-actions">
+          <button type="button" class="hw-btn hw-btn-accent hw-btn-lg" id="btn-gate-signin">● CONNECT OWNER TELEMETRY</button>
+          <a class="hw-btn hw-btn-lg" id="btn-open-browser" href="./stats.html" target="_blank" rel="noopener noreferrer" hidden>OPEN IN BROWSER TO SIGN IN ↗</a>
+        </div>
+        <div class="gate-mini-live" id="gate-mini-live">
+          Checking public broadcast pulse...
+        </div>
+      </div>
+    </section>
+
+    <!-- MAIN REAL-TIME GLOBAL DASHBOARD (VISIBLE WHEN SIGNED IN AS OWNER) -->
+    <main class="stats-grid" id="live-dashboard" hidden>
+      <!-- ROW 1: HERO LIVE METRICS -->
+      <section class="hero-kpis">
+        <article class="kpi-card kpi-live">
+          <div class="kpi-top">
+            <span class="kpi-label">LISTENERS ONLINE NOW</span>
+            <span class="kpi-led on"></span>
+          </div>
+          <div class="kpi-val" id="kpi-live-now">0</div>
+          <div class="kpi-sub" id="kpi-live-sub">0 ON AIR · 0 STANDBY</div>
+        </article>
+
+        <article class="kpi-card">
+          <div class="kpi-top">
+            <span class="kpi-label">LIVE STATIONS ACTIVE</span>
+            <span class="kpi-tag" id="kpi-active-pct">0%</span>
+          </div>
+          <div class="kpi-val" id="kpi-stations-live">0 / 50</div>
+          <div class="kpi-sub" id="kpi-top-live-stn">NO ACTIVE BROADCASTS YET</div>
+        </article>
+
+        <article class="kpi-card">
+          <div class="kpi-top">
+            <span class="kpi-label">GLOBAL LISTENING TIME</span>
+            <span class="kpi-tag">ALL-TIME</span>
+          </div>
+          <div class="kpi-val" id="kpi-total-time">0h 00m</div>
+          <div class="kpi-sub" id="kpi-total-sessions">0 SESSIONS · PEAK 0 LIVE</div>
+        </article>
+
+        <article class="kpi-card">
+          <div class="kpi-top">
+            <span class="kpi-label">CURRENT GLOBAL VIBE</span>
+            <span class="kpi-tag" id="kpi-utc-clock">00:00:00Z</span>
+          </div>
+          <div class="kpi-val kpi-val-sm" id="kpi-global-vibe">QUIET STANDBY</div>
+          <div class="kpi-sub" id="kpi-global-era">8-BIT 0% · 16-BIT 0%</div>
+        </article>
+      </section>
+
+      <!-- ROW 2: LIVE ACTIVE STATIONS RADAR + QUIRKY CONSOLE MILESTONES -->
+      <section class="two-col">
+        <div class="module-card">
+          <div class="module-head">
+            <h2>● LIVE ON AIR RIGHT NOW</h2>
+            <span class="module-meta" id="live-radar-meta">REAL-TIME PRESENCE</span>
+          </div>
+          <div class="live-station-list" id="live-station-list">
+            <div class="empty-state">No listeners tuned in right this second — open AETHER-01 on another tab or phone to see it light up instantly!</div>
+          </div>
+        </div>
+
+        <div class="module-card">
+          <div class="module-head">
+            <h2>★ FUN &amp; QUIRKY CONSOLE STATS</h2>
+            <span class="module-meta">CARTRIDGE TELEMETRY</span>
+          </div>
+          <div class="quirky-grid" id="quirky-grid">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ROW 3: 50-STATION LIVE & ALL-TIME HEATMAP MATRIX -->
+      <section class="module-card full-span">
+        <div class="module-head">
+          <h2>50-STATION BROADCAST MATRIX</h2>
+          <span class="module-meta">ORANGE GLOW = LIVE NOW · BAR = ALL-TIME PLAYS</span>
+        </div>
+        <div class="matrix-50" id="matrix-50"></div>
+        <div class="matrix-inspector" id="matrix-inspector">
+          Tap or hover any station tile (001–050) to inspect live listeners, total tunes, listening time, and soundchip era.
+        </div>
+      </section>
+
+      <!-- ROW 4: LEADERBOARDS — TOP STATIONS, REALM BANKS, 8B vs 16B -->
+      <section class="two-col">
+        <div class="module-card">
+          <div class="module-head">
+            <h2>TOP 10 MOST-PLAYED STATIONS</h2>
+            <span class="module-meta">BY TUNES &amp; MINUTES</span>
+          </div>
+          <div class="bar-list" id="top-stations-list"></div>
+        </div>
+
+        <div class="module-card">
+          <div class="module-head">
+            <h2>REALM BANKS &amp; SOUNDCHIP SPLIT</h2>
+            <span class="module-meta">8-BIT DMG VS 16-BIT SNES</span>
+          </div>
+          <div class="bit-split-wrap" id="bit-split-wrap"></div>
+          <div class="bar-list" id="realm-banks-list"></div>
+        </div>
+      </section>
+
+      <!-- ROW 5: HARDWARE THEMES (CHASSIS, LCD, CURATED) + DEVICES & 24H UTC WAVE -->
+      <section class="two-col">
+        <div class="module-card">
+          <div class="module-head">
+            <h2>POPULAR SHELLS &amp; LCD THEMES</h2>
+            <span class="module-meta">HARDWARE CUSTOMIZATION</span>
+          </div>
+          <div class="theme-columns">
+            <div>
+              <h3 class="sub-head">TOP CONSOLE SHELLS</h3>
+              <div class="swatch-list" id="top-chassis-list"></div>
+            </div>
+            <div>
+              <h3 class="sub-head">TOP LCD SCREENS</h3>
+              <div class="swatch-list" id="top-lcd-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="module-card">
+          <div class="module-head">
+            <h2>24H UTC ACTIVITY &amp; DEVICES</h2>
+            <span class="module-meta">WORLDWIDE LISTENERS</span>
+          </div>
+          <div class="hourly-chart" id="hourly-chart" aria-label="24-hour UTC listening activity"></div>
+          <div class="hourly-axis"><span>00Z</span><span>06Z</span><span>12Z</span><span>18Z</span><span>23Z</span></div>
+          <div class="device-chips" id="device-chips"></div>
+          <div class="tz-chips" id="tz-chips"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ALWAYS-AVAILABLE PERSONAL CONSOLE PASSPORT (WORKS EVEN BEFORE SIGN-IN) -->
+    <section class="module-card passport-card">
+      <div class="module-head">
+        <h2>YOUR PERSONAL HANDHELD PASSPORT</h2>
+        <span class="module-meta" id="passport-rank">RANK: CARTRIDGE SCOUT</span>
+      </div>
+      <div class="passport-grid" id="passport-grid"></div>
+    </section>
+  </div>
+
+  <script type="module" src="./js/stats.js"></script>
+</body>
+</html>
