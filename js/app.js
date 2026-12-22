@@ -15,6 +15,7 @@ import {
   filterPercentToHz,
   formatHz
 } from './audio-engine.js';
+import { STATION_PIXEL_ART } from './pixel-art.js';
 
 const STORAGE_KEY = 'aether01_gb50_v4';
 const WARMTH_STEPS = [
@@ -24,178 +25,6 @@ const WARMTH_STEPS = [
   { offset: 10,  label: 'CRISP (+10)' },
   { offset: 20,  label: 'OPEN (+20)' }
 ];
-
-// Crisp 11x11 1-bit Game Boy Pixel Art Realm Icons (2 frames each for subtle life)
-const PIXEL_ART = {
-  watch: [
-    [
-      '....1.1....',
-      '.....1.....',
-      '....111....',
-      '...11111...',
-      '..1.1.1.1..',
-      '..1111111..',
-      '...11111...',
-      '...11011...',
-      '...11011...',
-      '..1111111..',
-      '.111111111.'
-    ],
-    [
-      '.....1.....',
-      '....111....',
-      '.....1.....',
-      '...11111...',
-      '..1.1.1.1..',
-      '..1111111..',
-      '...11111...',
-      '...11011...',
-      '...11011...',
-      '..1111111..',
-      '.111111111.'
-    ]
-  ],
-  city: [
-    [
-      '......11...',
-      '......11...',
-      '..111.111..',
-      '..101.101..',
-      '..111.1111.',
-      '.1111.1011.',
-      '.101111101.',
-      '.111011111.',
-      '.101110101.',
-      '.111111111.',
-      '11111111111'
-    ],
-    [
-      '......11...',
-      '......11...',
-      '..111.111..',
-      '..111.101..',
-      '..101.1111.',
-      '.1111.1111.',
-      '.101111001.',
-      '.111011111.',
-      '.111110111.',
-      '.111111111.',
-      '11111111111'
-    ]
-  ],
-  gamer: [
-    [
-      '..1.....1..',
-      '...1...1...',
-      '..1111111..',
-      '.110111011.',
-      '11111111111',
-      '1.1111111.1',
-      '1.1.....1.1',
-      '...11.11...',
-      '...........',
-      '..1111111..',
-      '.1.......1.'
-    ],
-    [
-      '..1.....1..',
-      '1..1...1..1',
-      '1.1111111.1',
-      '11101110111',
-      '.111111111.',
-      '..1111111..',
-      '..1.....1..',
-      '.1.......1.',
-      '...........',
-      '..1111111..',
-      '.1.......1.'
-    ]
-  ],
-  study: [
-    [
-      '.....1.....',
-      '....111....',
-      '.....1.....',
-      '.1111.1111.',
-      '11001.10011',
-      '11011.11011',
-      '11001.10011',
-      '11111.11111',
-      '11111111111',
-      '.111111111.',
-      '...........'
-    ],
-    [
-      '....1......',
-      '....111....',
-      '.....1.....',
-      '.1111.1111.',
-      '11001.10011',
-      '11011.11011',
-      '11001.10011',
-      '11111.11111',
-      '11111111111',
-      '.111111111.',
-      '...........'
-    ]
-  ],
-  sanctuary: [
-    [
-      '.....1.....',
-      '...11111...',
-      '.....1.....',
-      '....111....',
-      '...11011...',
-      '..1100011..',
-      '..1100011..',
-      '..1100011..',
-      '..1100011..',
-      '.111111111.',
-      '11111111111'
-    ],
-    [
-      '.....1.....',
-      '...11111...',
-      '.....1.....',
-      '..1.111.1..',
-      '...11011...',
-      '..1100011..',
-      '..1100011..',
-      '..1100011..',
-      '..1100011..',
-      '.111111111.',
-      '11111111111'
-    ]
-  ],
-  wild: [
-    [
-      '.....1.....',
-      '....111....',
-      '...11111...',
-      '....111....',
-      '...11111...',
-      '..1111111..',
-      '.111111111.',
-      '.....1.....',
-      '1.11...11.1',
-      '.1..111..1.',
-      '11111111111'
-    ],
-    [
-      '.....1.....',
-      '....111....',
-      '...11111...',
-      '....111....',
-      '...11111...',
-      '..1111111..',
-      '.111111111.',
-      '.....1.....',
-      '.11...11.1.',
-      '1..111..1.1',
-      '11111111111'
-    ]
-  ]
-};
 
 const audio = new AetherStationEngine();
 
@@ -542,7 +371,7 @@ function syncTransportUI() {
 }
 
 // ============================================================================
-// 1-BIT GAME BOY PIXEL-ART REALM EMBLEM RENDERER
+// 50 UNIQUE ANIMATED 1-BIT PIXEL-ART STATION SCENE RENDERER
 // ============================================================================
 function drawPixelArt() {
   const canvas = dom.lcdPixelArt;
@@ -553,20 +382,22 @@ function drawPixelArt() {
 
   const st = getComputedStyle(document.documentElement);
   const fg = st.getPropertyValue('--lcd-fg').trim() || '#1b2214';
-  const bankId = currentStation().bank;
-  const frames = PIXEL_ART[bankId] || PIXEL_ART.watch;
-  const grid = frames[audio.isPlaying ? (animFrameToggle % frames.length) : 0];
+  const stnNum = currentStation().num;
+  const frames = STATION_PIXEL_ART[stnNum] || STATION_PIXEL_ART[1];
+  const grid = frames[animFrameToggle % frames.length];
 
+  const rowsCount = grid.length;
+  const colsCount = grid[0] ? grid[0].length : 12;
   const px = 4;
-  const ox = Math.floor((w - 11 * px) / 2);
-  const oy = Math.floor((h - 11 * px) / 2);
+  const ox = Math.floor((w - colsCount * px) / 2);
+  const oy = Math.floor((h - rowsCount * px) / 2);
   ctx2d.fillStyle = fg;
 
-  for (let r = 0; r < grid.length; r++) {
+  for (let r = 0; r < rowsCount; r++) {
     const row = grid[r];
-    for (let c = 0; c < row.length; c++) {
+    for (let c = 0; c < colsCount; c++) {
       if (row[c] === '1') {
-        ctx2d.fillRect(ox + c * px, oy + r * px, px - 0.4, px - 0.4);
+        ctx2d.fillRect(ox + c * px, oy + r * px, px - 0.35, px - 0.35);
       }
     }
   }
@@ -614,14 +445,15 @@ function renderSysMainMenu() {
   const ch = CHASSIS_THEMES[chIdx] || CHASSIS_THEMES[0];
   const lc = LCD_THEMES[lcIdx] || LCD_THEMES[0];
   const wStep = WARMTH_STEPS.find((w) => w.offset === state.warmthOffset) || WARMTH_STEPS[2];
+  const totalCombos = CHASSIS_THEMES.length * LCD_THEMES.length;
 
   const rows = [
-    { label: 'CHASSIS',    val: `◄ ${ch.name} ${String(chIdx + 1).padStart(2, '0')}/12 ►` },
-    { label: 'LCD SCREEN', val: `◄ ${lc.name} ${String(lcIdx + 1).padStart(2, '0')}/12 ►` },
+    { label: 'CHASSIS',    val: `◄ ${ch.name} ${String(chIdx + 1).padStart(2, '0')}/${CHASSIS_THEMES.length} ►` },
+    { label: 'LCD SCREEN', val: `◄ ${lc.name} ${String(lcIdx + 1).padStart(2, '0')}/${LCD_THEMES.length} ►` },
     { label: 'TONE LPF',   val: `◄ ${wStep.label} ►` },
     { label: 'DSP MODE',   val: `◄ ${state.quality === 'eco' ? 'ECO DSP' : 'STUDIO 48K'} ►` },
     { label: 'CLICKS',     val: `◄ ${state.uiClicks ? 'ON' : 'OFF'} ►` },
-    { label: 'SHUFFLE',    val: '[ 144 COMBOS · A ]' },
+    { label: 'SHUFFLE',    val: `[ ${totalCombos} COMBOS · A ]` },
     { label: 'FAVORITES',  val: `[ ${state.favorites.length} SAVED · A ▸ ]` },
     { label: 'RESET ALL',  val: '[ DEFAULTS · A ]' }
   ];

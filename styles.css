@@ -379,49 +379,177 @@
   --vent-rim: rgba(255, 220, 180, 0.44);
 }
 
-[data-chassis="dandelion"] {
-  --desk-bg: #1c1604;
-  --body-top: #f2c835;
-  --body-mid: #deb21f;
-  --body-bot: #bd9412;
+[data-chassis="playdate-yellow"] {
+  --desk-bg: #dfb114;
+  --body-top: #ffd638;
+  --body-mid: #f4c41f;
+  --body-bot: #d9aa10;
   --shell-tint: transparent;
-  --shell-sheen: linear-gradient(155deg, rgba(255,250,210,0.34) 0%, transparent 40%, rgba(75,55,0,0.22) 100%);
-  --grain-opacity: 0.23;
+  --shell-sheen: linear-gradient(155deg, rgba(255,252,220,0.34) 0%, transparent 40%, rgba(85,58,0,0.2) 100%);
+  --grain-opacity: 0.22;
   --pcb-opacity: 0;
   --pcb-tint: transparent;
-  --edge-hi: rgba(255, 248, 200, 0.65);
-  --edge-lo: rgba(78, 58, 6, 0.62);
-  --seam-dark: rgba(88, 66, 8, 0.56);
-  --seam-light: rgba(255, 248, 200, 0.65);
-  --silk-main: #241d06;
-  --silk-sub: #4d3f10;
-  --silk-dim: #705d1c;
-  --silk-stamp: #261f08;
-  --silk-shadow: 0 1px 0 rgba(255, 246, 186, 0.72);
-  --pocket-bg: #8a6c0b;
-  --socket-bg: #705708;
-  --socket-rim: rgba(255, 246, 186, 0.62);
-  --lens-bg: linear-gradient(175deg, #272729 0%, #161618 100%);
+  --edge-hi: rgba(255, 250, 210, 0.72);
+  --edge-lo: rgba(88, 64, 6, 0.56);
+  --seam-dark: rgba(88, 66, 8, 0.52);
+  --seam-light: rgba(255, 250, 205, 0.7);
+  --silk-main: #211a06;
+  --silk-sub: #4c3d10;
+  --silk-dim: #735e1c;
+  --silk-stamp: #241c07;
+  --silk-shadow: 0 1px 0 rgba(255, 248, 195, 0.78);
+  --pocket-bg: #8c6c0a;
+  --socket-bg: #735708;
+  --socket-rim: rgba(255, 248, 195, 0.68);
+  --lens-bg: linear-gradient(175deg, #27272a 0%, #151518 100%);
   --lens-stripe-a: #ff5a26;
   --lens-stripe-b: #f5ce38;
-  --key-top: #34353a;
+  --key-top: #34353b;
   --key-bot: #1c1d21;
-  --key-act-top: #232428;
+  --key-act-top: #232429;
   --key-act-bot: #141518;
   --key-border: #0a0a0c;
-  --key-glyph: rgba(255, 255, 255, 0.36);
+  --key-glyph: rgba(255, 255, 255, 0.4);
   --accent: #ff4e1f;
   --accent-hot: #e0320b;
-  --accent-glow: rgba(255, 78, 31, 0.82);
-  --gb-btn-top: #34353a;
+  --accent-glow: rgba(255, 78, 31, 0.85);
+  --gb-btn-top: #34363c;
   --gb-btn-bot: #1a1b1f;
   --gb-btn-text: #fff8de;
-  --pill-top: #4b4c52;
+  --pill-top: #4b4d54;
   --pill-bot: #28292e;
-  --screw-hi: #f7db6e;
-  --screw-lo: #7d620b;
-  --vent-bg: #5e4906;
-  --vent-rim: rgba(255, 246, 186, 0.66);
+  --vent-bg: #544006;
+  --vent-rim: rgba(255, 248, 195, 0.72);
+}
+
+/* TRANSLUCENT JUNGLE CLEAR (1999 Translucent Emerald-Forest Polycarbonate + Internal Gold PCB!) */
+[data-chassis="jungle-clear"] {
+  --desk-bg: #081c12;
+  --body-top: rgba(54, 152, 98, 0.68);
+  --body-mid: rgba(34, 114, 72, 0.74);
+  --body-bot: rgba(20, 76, 48, 0.84);
+  --shell-tint: radial-gradient(ellipse at 25% 18%, rgba(190, 255, 220, 0.24), transparent 55%);
+  --shell-sheen: linear-gradient(145deg, rgba(210, 255, 232, 0.28) 0%, rgba(100, 220, 155, 0.06) 36%, rgba(8, 32, 18, 0.34) 100%);
+  --grain-opacity: 0.14;
+  --pcb-opacity: 0.92;
+  --pcb-tint: rgba(22, 74, 46, 0.4);
+  --edge-hi: rgba(198, 255, 224, 0.45);
+  --edge-lo: rgba(8, 30, 18, 0.86);
+  --seam-dark: rgba(10, 38, 22, 0.74);
+  --seam-light: rgba(198, 255, 224, 0.34);
+  --silk-main: #ebfff4;
+  --silk-sub: #b0e8c9;
+  --silk-dim: #81c7a1;
+  --silk-stamp: #d6fce6;
+  --silk-shadow: 0 1px 2px rgba(8, 32, 18, 0.9);
+  --pocket-bg: rgba(12, 46, 28, 0.78);
+  --socket-bg: rgba(8, 36, 20, 0.84);
+  --socket-rim: rgba(198, 255, 224, 0.36);
+  --lens-bg: linear-gradient(175deg, #212a25 0%, #121815 100%);
+  --lens-stripe-a: #5ef5a2;
+  --lens-stripe-b: #ffc938;
+  --key-top: #343a36;
+  --key-bot: #1c201e;
+  --key-act-top: #232825;
+  --key-act-bot: #141715;
+  --key-border: #0a0d0b;
+  --key-glyph: rgba(235, 255, 244, 0.42);
+  --accent: #ffc938;
+  --accent-hot: #ff9c14;
+  --accent-glow: rgba(255, 201, 56, 0.85);
+  --gb-btn-top: #373d39;
+  --gb-btn-bot: #1d211f;
+  --gb-btn-text: #ebfff4;
+  --pill-top: #464e49;
+  --pill-bot: #252b28;
+  --vent-bg: rgba(8, 28, 16, 0.88);
+  --vent-rim: rgba(198, 255, 224, 0.32);
+}
+
+[data-chassis="coral-peach"] {
+  --desk-bg: #d96459;
+  --body-top: #ff9488;
+  --body-mid: #f07a6e;
+  --body-bot: #d45e53;
+  --shell-tint: transparent;
+  --shell-sheen: linear-gradient(155deg, rgba(255,238,232,0.34) 0%, transparent 40%, rgba(110,28,22,0.2) 100%);
+  --grain-opacity: 0.22;
+  --pcb-opacity: 0;
+  --pcb-tint: transparent;
+  --edge-hi: rgba(255, 232, 225, 0.68);
+  --edge-lo: rgba(110, 32, 26, 0.56);
+  --seam-dark: rgba(115, 34, 28, 0.52);
+  --seam-light: rgba(255, 232, 225, 0.66);
+  --silk-main: #3d1414;
+  --silk-sub: #6e2b29;
+  --silk-dim: #944440;
+  --silk-stamp: #401616;
+  --silk-shadow: 0 1px 0 rgba(255, 224, 218, 0.72);
+  --pocket-bg: #a34239;
+  --socket-bg: #87332b;
+  --socket-rim: rgba(255, 228, 222, 0.65);
+  --lens-bg: linear-gradient(175deg, #2d2628 0%, #1a1617 100%);
+  --lens-stripe-a: #ff9488;
+  --lens-stripe-b: #fff2eb;
+  --key-top: #fcf7f2;
+  --key-bot: #dfd4cc;
+  --key-act-top: #ebe1da;
+  --key-act-bot: #ccc0b8;
+  --key-border: #7a4b46;
+  --key-glyph: rgba(74, 30, 28, 0.48);
+  --accent: #ffe047;
+  --accent-hot: #ffb014;
+  --accent-glow: rgba(255, 224, 71, 0.85);
+  --gb-btn-top: #fffaf5;
+  --gb-btn-bot: #dfd3cb;
+  --gb-btn-text: #4a1e1c;
+  --pill-top: #f5ebe4;
+  --pill-bot: #cbbcb2;
+  --vent-bg: #6b251f;
+  --vent-rim: rgba(255, 228, 222, 0.68);
+}
+
+[data-chassis="mint-matcha"] {
+  --desk-bg: #72ba9d;
+  --body-top: #aee8d0;
+  --body-mid: #8fd4b7;
+  --body-bot: #6db899;
+  --shell-tint: transparent;
+  --shell-sheen: linear-gradient(155deg, rgba(242,255,250,0.42) 0%, transparent 40%, rgba(20,76,54,0.18) 100%);
+  --grain-opacity: 0.22;
+  --pcb-opacity: 0;
+  --pcb-tint: transparent;
+  --edge-hi: rgba(240, 255, 248, 0.78);
+  --edge-lo: rgba(28, 84, 62, 0.48);
+  --seam-dark: rgba(30, 86, 64, 0.46);
+  --seam-light: rgba(240, 255, 248, 0.76);
+  --silk-main: #133629;
+  --silk-sub: #285c48;
+  --silk-dim: #3d7a62;
+  --silk-stamp: #153b2d;
+  --silk-shadow: 0 1px 0 rgba(235, 255, 246, 0.82);
+  --pocket-bg: #468a6f;
+  --socket-bg: #36735a;
+  --socket-rim: rgba(235, 255, 246, 0.74);
+  --lens-bg: linear-gradient(175deg, #272d2b 0%, #161a19 100%);
+  --lens-stripe-a: #8fd4b7;
+  --lens-stripe-b: #ff7c52;
+  --key-top: #383e3b;
+  --key-bot: #1f2422;
+  --key-act-top: #262b29;
+  --key-act-bot: #171a18;
+  --key-border: #0c0f0e;
+  --key-glyph: rgba(235, 255, 246, 0.42);
+  --accent: #ff6b38;
+  --accent-hot: #e84514;
+  --accent-glow: rgba(255, 107, 56, 0.84);
+  --gb-btn-top: #f7f4ec;
+  --gb-btn-bot: #d4cfc3;
+  --gb-btn-text: #1c3d30;
+  --pill-top: #4b524f;
+  --pill-bot: #292e2c;
+  --vent-bg: #265944;
+  --vent-rim: rgba(235, 255, 246, 0.78);
 }
 
 [data-chassis="kiwi-lime"] {
@@ -560,23 +688,26 @@
 }
 
 /* ============================================================================
-   12 AUTHENTIC HANDHELD CONSOLE LCD SCREEN THEMES
+   15 AUTHENTIC HANDHELD CONSOLE LCD SCREEN THEMES
    ============================================================================ */
-[data-lcd="dmg-olive"]     { --lcd-bg: radial-gradient(ellipse at 50% 42%, #b5c28d 0%, #9aa873 68%, #818f5c 100%); --lcd-fg: #182310; --lcd-fg-dim: rgba(24,35,16,0.58); --lcd-inv-bg: #1b2712; --lcd-inv-fg: #b4c28c; --lcd-grid: rgba(24,35,16,0.075); --lcd-glow: none; --lcd-scope-bg: rgba(24,35,16,0.09); }
-[data-lcd="pocket-silver"] { --lcd-bg: radial-gradient(ellipse at 50% 42%, #d5ddd8 0%, #bec8c2 68%, #a6b0aa 100%); --lcd-fg: #141a18; --lcd-fg-dim: rgba(20,26,24,0.56); --lcd-inv-bg: #161c1a; --lcd-inv-fg: #d5ddd8; --lcd-grid: rgba(20,26,24,0.065); --lcd-glow: none; --lcd-scope-bg: rgba(20,26,24,0.08); }
-[data-lcd="gb-light"]      { --lcd-bg: radial-gradient(ellipse at 50% 44%, #4ffad2 0%, #27deb5 68%, #14b895 100%); --lcd-fg: #042e26; --lcd-fg-dim: rgba(4,46,38,0.6); --lcd-inv-bg: #042e26; --lcd-inv-fg: #4ffad2; --lcd-grid: rgba(4,46,38,0.085); --lcd-glow: 0 0 6px rgba(120,255,228,0.45); --lcd-scope-bg: rgba(4,46,38,0.1); }
-[data-lcd="dmg-bivert"]    { --lcd-bg: radial-gradient(ellipse at 50% 44%, #255bc4 0%, #19449c 68%, #102e6e 100%); --lcd-fg: #e6f2ff; --lcd-fg-dim: rgba(230,242,255,0.62); --lcd-inv-bg: #e6f2ff; --lcd-inv-fg: #14367d; --lcd-grid: rgba(0,12,42,0.14); --lcd-glow: 0 0 6px rgba(160,210,255,0.55); --lcd-scope-bg: rgba(6,18,48,0.26); }
-[data-lcd="ips-amber"]     { --lcd-bg: radial-gradient(ellipse at 50% 45%, #2b1a04 0%, #170e02 70%, #0d0701 100%); --lcd-fg: #ffb83d; --lcd-fg-dim: rgba(255,184,61,0.54); --lcd-inv-bg: #ffb83d; --lcd-inv-fg: #170e02; --lcd-grid: rgba(255,184,61,0.06); --lcd-glow: 0 0 8px rgba(255,168,36,0.55); --lcd-scope-bg: rgba(0,0,0,0.26); }
-[data-lcd="gba-frontlit"]  { --lcd-bg: radial-gradient(ellipse at 50% 35%, #bdd2e6 0%, #9cb4cc 68%, #7d96b0 100%); --lcd-fg: #112136; --lcd-fg-dim: rgba(17,33,54,0.58); --lcd-inv-bg: #13253d; --lcd-inv-fg: #c2d7eb; --lcd-grid: rgba(17,33,54,0.065); --lcd-glow: none; --lcd-scope-bg: rgba(17,33,54,0.09); }
-[data-lcd="virtual-red"]   { --lcd-bg: radial-gradient(ellipse at 50% 45%, #260608 0%, #140304 72%, #0a0102 100%); --lcd-fg: #ff453a; --lcd-fg-dim: rgba(255,69,58,0.54); --lcd-inv-bg: #ff453a; --lcd-inv-fg: #140304; --lcd-grid: rgba(255,69,58,0.065); --lcd-glow: 0 0 8px rgba(255,54,42,0.62); --lcd-scope-bg: rgba(0,0,0,0.28); }
-[data-lcd="vfd-emerald"]   { --lcd-bg: radial-gradient(ellipse at 50% 45%, #092412 0%, #041409 72%, #020a04 100%); --lcd-fg: #48ff84; --lcd-fg-dim: rgba(72,255,132,0.52); --lcd-inv-bg: #48ff84; --lcd-inv-fg: #041409; --lcd-grid: rgba(72,255,132,0.06); --lcd-glow: 0 0 8px rgba(64,255,124,0.58); --lcd-scope-bg: rgba(0,0,0,0.26); }
-[data-lcd="sunset-gb"]     { --lcd-bg: radial-gradient(ellipse at 50% 44%, #f0be59 0%, #daa23c 70%, #be8422 100%); --lcd-fg: #2b1605; --lcd-fg-dim: rgba(43,22,5,0.6); --lcd-inv-bg: #2b1605; --lcd-inv-fg: #f0be59; --lcd-grid: rgba(43,22,5,0.07); --lcd-glow: none; --lcd-scope-bg: rgba(43,22,5,0.09); }
-[data-lcd="paper-mono"]    { --lcd-bg: radial-gradient(ellipse at 50% 45%, #f5f2ea 0%, #e9e5db 72%, #dcd7ca 100%); --lcd-fg: #1c1b18; --lcd-fg-dim: rgba(28,27,24,0.56); --lcd-inv-bg: #1c1b18; --lcd-inv-fg: #f4f1e9; --lcd-grid: rgba(28,27,24,0.04); --lcd-glow: none; --lcd-scope-bg: rgba(28,27,24,0.06); }
-[data-lcd="cyber-violet"]  { --lcd-bg: radial-gradient(ellipse at 50% 45%, #200e3b 0%, #120724 72%, #090314 100%); --lcd-fg: #df8aff; --lcd-fg-dim: rgba(223,138,255,0.54); --lcd-inv-bg: #df8aff; --lcd-inv-fg: #120724; --lcd-grid: rgba(223,138,255,0.06); --lcd-glow: 0 0 8px rgba(210,115,255,0.62); --lcd-scope-bg: rgba(0,0,0,0.28); }
-[data-lcd="midnight-oled"] { --lcd-bg: radial-gradient(ellipse at 50% 45%, #12151c 0%, #090b0f 74%, #040507 100%); --lcd-fg: #edf2fa; --lcd-fg-dim: rgba(237,242,250,0.5); --lcd-inv-bg: #edf2fa; --lcd-inv-fg: #090b0f; --lcd-grid: rgba(237,242,250,0.045); --lcd-glow: 0 0 6px rgba(220,235,255,0.35); --lcd-scope-bg: rgba(255,255,255,0.04); }
+[data-lcd="dmg-olive"]      { --lcd-bg: radial-gradient(ellipse at 50% 42%, #b5c28d 0%, #9aa873 68%, #818f5c 100%); --lcd-fg: #182310; --lcd-fg-dim: rgba(24,35,16,0.58); --lcd-inv-bg: #1b2712; --lcd-inv-fg: #b4c28c; --lcd-grid: rgba(24,35,16,0.075); --lcd-glow: none; --lcd-scope-bg: rgba(24,35,16,0.09); }
+[data-lcd="playdate-crisp"] { --lcd-bg: radial-gradient(ellipse at 50% 42%, #dce1dd 0%, #c8cfcb 68%, #b2bab5 100%); --lcd-fg: #1b1d21; --lcd-fg-dim: rgba(27,29,33,0.58); --lcd-inv-bg: #1b1d21; --lcd-inv-fg: #dce1dd; --lcd-grid: rgba(27,29,33,0.055); --lcd-glow: none; --lcd-scope-bg: rgba(27,29,33,0.085); }
+[data-lcd="pocket-silver"]  { --lcd-bg: radial-gradient(ellipse at 50% 42%, #d5ddd8 0%, #bec8c2 68%, #a6b0aa 100%); --lcd-fg: #141a18; --lcd-fg-dim: rgba(20,26,24,0.56); --lcd-inv-bg: #161c1a; --lcd-inv-fg: #d5ddd8; --lcd-grid: rgba(20,26,24,0.065); --lcd-glow: none; --lcd-scope-bg: rgba(20,26,24,0.08); }
+[data-lcd="gb-light"]       { --lcd-bg: radial-gradient(ellipse at 50% 44%, #4ffad2 0%, #27deb5 68%, #14b895 100%); --lcd-fg: #042e26; --lcd-fg-dim: rgba(4,46,38,0.6); --lcd-inv-bg: #042e26; --lcd-inv-fg: #4ffad2; --lcd-grid: rgba(4,46,38,0.085); --lcd-glow: 0 0 6px rgba(120,255,228,0.45); --lcd-scope-bg: rgba(4,46,38,0.1); }
+[data-lcd="dmg-bivert"]     { --lcd-bg: radial-gradient(ellipse at 50% 44%, #255bc4 0%, #19449c 68%, #102e6e 100%); --lcd-fg: #e6f2ff; --lcd-fg-dim: rgba(230,242,255,0.62); --lcd-inv-bg: #e6f2ff; --lcd-inv-fg: #14367d; --lcd-grid: rgba(0,12,42,0.14); --lcd-glow: 0 0 6px rgba(160,210,255,0.55); --lcd-scope-bg: rgba(6,18,48,0.26); }
+[data-lcd="ips-amber"]      { --lcd-bg: radial-gradient(ellipse at 50% 45%, #2b1a04 0%, #170e02 70%, #0d0701 100%); --lcd-fg: #ffb83d; --lcd-fg-dim: rgba(255,184,61,0.54); --lcd-inv-bg: #ffb83d; --lcd-inv-fg: #170e02; --lcd-grid: rgba(255,184,61,0.06); --lcd-glow: 0 0 8px rgba(255,168,36,0.55); --lcd-scope-bg: rgba(0,0,0,0.26); }
+[data-lcd="gba-frontlit"]   { --lcd-bg: radial-gradient(ellipse at 50% 35%, #bdd2e6 0%, #9cb4cc 68%, #7d96b0 100%); --lcd-fg: #112136; --lcd-fg-dim: rgba(17,33,54,0.58); --lcd-inv-bg: #13253d; --lcd-inv-fg: #c2d7eb; --lcd-grid: rgba(17,33,54,0.065); --lcd-glow: none; --lcd-scope-bg: rgba(17,33,54,0.09); }
+[data-lcd="virtual-red"]    { --lcd-bg: radial-gradient(ellipse at 50% 45%, #260608 0%, #140304 72%, #0a0102 100%); --lcd-fg: #ff453a; --lcd-fg-dim: rgba(255,69,58,0.54); --lcd-inv-bg: #ff453a; --lcd-inv-fg: #140304; --lcd-grid: rgba(255,69,58,0.065); --lcd-glow: 0 0 8px rgba(255,54,42,0.62); --lcd-scope-bg: rgba(0,0,0,0.28); }
+[data-lcd="vfd-emerald"]    { --lcd-bg: radial-gradient(ellipse at 50% 45%, #092412 0%, #041409 72%, #020a04 100%); --lcd-fg: #48ff84; --lcd-fg-dim: rgba(72,255,132,0.52); --lcd-inv-bg: #48ff84; --lcd-inv-fg: #041409; --lcd-grid: rgba(72,255,132,0.06); --lcd-glow: 0 0 8px rgba(64,255,124,0.58); --lcd-scope-bg: rgba(0,0,0,0.26); }
+[data-lcd="sunset-gb"]      { --lcd-bg: radial-gradient(ellipse at 50% 44%, #f0be59 0%, #daa23c 70%, #be8422 100%); --lcd-fg: #2b1605; --lcd-fg-dim: rgba(43,22,5,0.6); --lcd-inv-bg: #2b1605; --lcd-inv-fg: #f0be59; --lcd-grid: rgba(43,22,5,0.07); --lcd-glow: none; --lcd-scope-bg: rgba(43,22,5,0.09); }
+[data-lcd="paper-mono"]     { --lcd-bg: radial-gradient(ellipse at 50% 45%, #f5f2ea 0%, #e9e5db 72%, #dcd7ca 100%); --lcd-fg: #1c1b18; --lcd-fg-dim: rgba(28,27,24,0.56); --lcd-inv-bg: #1c1b18; --lcd-inv-fg: #f4f1e9; --lcd-grid: rgba(28,27,24,0.04); --lcd-glow: none; --lcd-scope-bg: rgba(28,27,24,0.06); }
+[data-lcd="sakura-pink"]    { --lcd-bg: radial-gradient(ellipse at 50% 42%, #fad2de 0%, #eab9c8 68%, #d69fb0 100%); --lcd-fg: #3b1426; --lcd-fg-dim: rgba(59,20,38,0.6); --lcd-inv-bg: #3b1426; --lcd-inv-fg: #fad2de; --lcd-grid: rgba(59,20,38,0.065); --lcd-glow: none; --lcd-scope-bg: rgba(59,20,38,0.085); }
+[data-lcd="cyber-violet"]   { --lcd-bg: radial-gradient(ellipse at 50% 45%, #200e3b 0%, #120724 72%, #090314 100%); --lcd-fg: #df8aff; --lcd-fg-dim: rgba(223,138,255,0.54); --lcd-inv-bg: #df8aff; --lcd-inv-fg: #120724; --lcd-grid: rgba(223,138,255,0.06); --lcd-glow: 0 0 8px rgba(210,115,255,0.62); --lcd-scope-bg: rgba(0,0,0,0.28); }
+[data-lcd="game-gear"]      { --lcd-bg: radial-gradient(ellipse at 50% 45%, #124852 0%, #0a2d34 72%, #05191d 100%); --lcd-fg: #7dffea; --lcd-fg-dim: rgba(125,255,234,0.56); --lcd-inv-bg: #7dffea; --lcd-inv-fg: #08242a; --lcd-grid: rgba(125,255,234,0.065); --lcd-glow: 0 0 8px rgba(105,255,230,0.55); --lcd-scope-bg: rgba(0,0,0,0.26); }
+[data-lcd="midnight-oled"]  { --lcd-bg: radial-gradient(ellipse at 50% 45%, #12151c 0%, #090b0f 74%, #040507 100%); --lcd-fg: #edf2fa; --lcd-fg-dim: rgba(237,242,250,0.5); --lcd-inv-bg: #edf2fa; --lcd-inv-fg: #090b0f; --lcd-grid: rgba(237,242,250,0.045); --lcd-glow: 0 0 6px rgba(220,235,255,0.35); --lcd-scope-bg: rgba(255,255,255,0.04); }
 
 /* ============================================================================
-   BASE VIEWPORT — ZERO-SCROLL SINGLE SCREEN (100dvh)
+   BASE VIEWPORT — 100% EDGE-TO-EDGE FULL-SCREEN HANDHELD (ZERO SCROLL)
    ============================================================================ */
 html,
 body {
@@ -586,7 +717,7 @@ body {
   height: 100dvh;
   max-height: 100dvh;
   overflow: hidden;
-  background: var(--desk-bg);
+  background: var(--body-mid);
   color: var(--silk-main);
   font-family: "SF Mono", "JetBrains Mono", "Fira Code", "Roboto Mono", ui-monospace, Menlo, Consolas, monospace;
   font-size: 12px;
@@ -599,41 +730,37 @@ body {
   width: 100%;
   height: 100dvh;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  background: radial-gradient(circle at 50% 30%, rgba(255, 255, 255, 0.05), transparent 62%), var(--desk-bg);
+  align-items: stretch;
+  justify-content: stretch;
+  background: var(--body-mid);
 }
 
 /* ============================================================================
-   REALISTIC INJECTION-MOLDED HANDHELD CONSOLE CHASSIS
+   FULL-SCREEN EDGE-TO-EDGE PLAYDATE × GAME BOY CONSOLE CHASSIS
    ============================================================================ */
 .handheld {
   position: relative;
   width: 100%;
   height: 100dvh;
-  max-width: 432px;
+  max-width: none;
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
   gap: clamp(9px, 1.4dvh, 14px);
-  padding:
-    max(12px, env(safe-area-inset-top))
-    16px
-    max(12px, env(safe-area-inset-bottom))
-    16px;
+  padding-top: max(12px, env(safe-area-inset-top));
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  /* Edge-to-edge shell everywhere; gently centers control column on wide tablets/desktops */
+  padding-left: max(16px, env(safe-area-inset-left), calc((100% - 440px) / 2));
+  padding-right: max(16px, env(safe-area-inset-right), calc((100% - 440px) / 2));
+  border-radius: 0;
+  border: none;
   background:
     var(--shell-sheen),
     var(--shell-tint),
     linear-gradient(175deg, var(--body-top) 0%, var(--body-mid) 46%, var(--body-bot) 100%);
-  border-top: 1.5px solid var(--edge-hi);
-  border-left: 1.5px solid var(--edge-hi);
-  border-right: 1.5px solid var(--edge-lo);
-  border-bottom: 2px solid var(--edge-lo);
   box-shadow:
-    inset 0 2px 2px var(--edge-hi),
-    inset 2px 0 4px rgba(255, 255, 255, 0.06),
-    inset -2px 0 5px rgba(0, 0, 0, 0.28),
-    inset 0 -6px 14px rgba(0, 0, 0, 0.36);
+    inset 0 2px 3px var(--edge-hi),
+    inset 0 -8px 18px rgba(0, 0, 0, 0.28);
   overflow: hidden;
   isolation: isolate;
   transition: background 0.25s ease, color 0.22s ease;
@@ -642,24 +769,9 @@ body {
 /* Keep all interactive handheld sections cleanly above the texture & PCB layers */
 .handheld > header,
 .handheld > section,
-.handheld > footer,
-.handheld > .chassis-seam {
+.handheld > footer {
   position: relative;
   z-index: 2;
-}
-
-@media (min-width: 500px) and (min-height: 700px) {
-  .handheld {
-    height: min(94dvh, 840px);
-    /* Playful Playdate x Game Boy pillowy rounded silhouette */
-    border-radius: 34px 34px 48px 34px;
-    padding: 18px 18px 18px 18px;
-    box-shadow:
-      0 36px 84px rgba(0, 0, 0, 0.8),
-      0 14px 32px rgba(0, 0, 0, 0.58),
-      inset 0 2px 3px var(--edge-hi),
-      inset 0 -8px 16px rgba(0, 0, 0, 0.38);
-  }
 }
 
 /* Soft Injection-Molded Matte Pebble-Grain Texture Overlay */
@@ -1676,57 +1788,64 @@ body {
   white-space: nowrap;
 }
 
-/* Bigger Rounded Playdate x Game Boy Circular Perforated Speaker Grille in Bottom-Right Corner */
+/* Bigger Playful Rounded Oval Stadium Speaker Grilles in Bottom-Right Corner */
 .gb-speaker-corner {
   position: absolute;
-  right: 2px;
-  bottom: 2px;
+  right: 0;
+  bottom: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   pointer-events: none;
 }
 
-.speaker-grille-round {
-  width: 74px;
-  height: 74px;
-  border-radius: 50%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6.5px;
-  background: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.12) 0%, rgba(0, 0, 0, 0.04) 70%, transparent 100%);
-  box-shadow:
-    inset 0 2px 5px rgba(0, 0, 0, 0.22),
-    0 1px 0 var(--vent-rim);
-}
-
-.spk-row {
+.speaker-grille-oval {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6.5px;
+  gap: 8px;
+  padding: 8px 6px;
+  transform: rotate(-28deg);
 }
 
-.spk-row i {
+.speaker-grille-oval span {
   display: block;
-  width: 6.2px;
-  height: 6.2px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 42%, var(--vent-bg) 45%, #020203 100%);
+  width: 9.5px;
+  height: 58px;
+  border-radius: 999px;
+  background:
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.065) 0 1.5px, transparent 1.5px 4px),
+    linear-gradient(180deg, #040507 0%, var(--vent-bg) 55%, #060709 100%);
   box-shadow:
-    inset 0 1.8px 3px rgba(0, 0, 0, 0.96),
-    0 1px 0 var(--vent-rim);
+    inset 0 2.5px 6px rgba(0, 0, 0, 0.96),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.8),
+    0 1.5px 0 var(--vent-rim);
+}
+.speaker-grille-oval span:nth-child(1),
+.speaker-grille-oval span:nth-child(5) {
+  height: 36px;
+}
+.speaker-grille-oval span:nth-child(2),
+.speaker-grille-oval span:nth-child(4) {
+  height: 56px;
+}
+.speaker-grille-oval span:nth-child(3) {
+  height: 68px;
 }
 
 /* Compact Short Viewport Refinement (e.g. 375x667 iPhone SE) */
 @media (max-height: 700px) {
-  .handheld { gap: 6px; padding: 8px 12px 8px 12px; }
+  .handheld {
+    gap: 6px;
+    padding-top: max(8px, env(safe-area-inset-top));
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+    padding-left: max(12px, env(safe-area-inset-left), calc((100% - 440px) / 2));
+    padding-right: max(12px, env(safe-area-inset-right), calc((100% - 440px) / 2));
+  }
   .gb-screen-housing { height: clamp(196px, 31.5dvh, 218px); }
   .gb-lens { padding: 5px; border-radius: 16px; }
   .lcd-screen { padding: 6px 8px 5px 8px; border-radius: 11px; }
-  .lcd-pixel-art { width: 42px; height: 42px; flex-basis: 42px; }
+  .lcd-pixel-art { width: 44px; height: 44px; flex-basis: 44px; }
   .lcd-scope { height: 28px; }
   .gb-wheel-pocket { height: 28px; padding: 3px 4px; }
   .odometer { height: 28px; padding: 3px 4px; }
@@ -1741,7 +1860,11 @@ body {
   .gb-bottom-deck { padding-top: 8px; min-height: 62px; }
   .pill-pair { gap: 16px; }
   .gb-pill { width: 46px; height: 13px; }
-  .speaker-grille-round { width: 58px; height: 58px; gap: 5px; }
-  .spk-row { gap: 5px; }
-  .spk-row i { width: 5px; height: 5px; }
+  .speaker-grille-oval { gap: 6.5px; padding: 4px; }
+  .speaker-grille-oval span { width: 8px; }
+  .speaker-grille-oval span:nth-child(1),
+  .speaker-grille-oval span:nth-child(5) { height: 28px; }
+  .speaker-grille-oval span:nth-child(2),
+  .speaker-grille-oval span:nth-child(4) { height: 44px; }
+  .speaker-grille-oval span:nth-child(3) { height: 54px; }
 }

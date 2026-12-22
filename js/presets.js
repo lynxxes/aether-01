@@ -3,33 +3,39 @@
 // ============================================================================
 
 export const CHASSIS_THEMES = [
-  { id: 'pocket-black',  name: 'ONYX POCKET',   sub: 'Matte Pebble ABS Shell',   swatch: '#1f2126', metaColor: '#17191d' },
-  { id: 'dmg-gray',      name: 'DMG CLASSIC',   sub: '1989 Warm Gray ABS',       swatch: '#d7d5cc', metaColor: '#cfc9be' },
-  { id: 'atomic-purple', name: 'ATOMIC PURPLE', sub: 'Translucent Violet + PCB', swatch: '#5e438f', metaColor: '#362459' },
-  { id: 'glacier-clear', name: 'GLACIER CLEAR', sub: 'Translucent Ice + PCB',    swatch: '#9cb8cc', metaColor: '#6b8599' },
-  { id: 'indigo-gba',    name: 'INDIGO GBA',    sub: 'Royal Violet Matte ABS',   swatch: '#3e3a88', metaColor: '#2d2a66' },
-  { id: 'teal-gbc',      name: 'TEAL COLOR',    sub: '1998 Turquoise Matte ABS', swatch: '#147f86', metaColor: '#0e6166' },
-  { id: 'berry-red',     name: 'BERRY COLOR',   sub: 'Raspberry Magenta ABS',    swatch: '#b82552', metaColor: '#8c1a3d' },
-  { id: 'spice-orange',  name: 'SPICE ORANGE',  sub: 'Tangerine Matte ABS',      swatch: '#d9621e', metaColor: '#ad4b14' },
-  { id: 'dandelion',     name: 'DANDELION',     sub: 'Sunburst Yellow ABS',      swatch: '#e0b422', metaColor: '#bd9617' },
-  { id: 'kiwi-lime',     name: 'KIWI LIME',     sub: 'Electric Lime Matte ABS',  swatch: '#79b828', metaColor: '#5c8f1b' },
-  { id: 'famicom-gold',  name: 'FAMICOM 20TH',  sub: 'Burgundy & Brushed Gold',  swatch: '#721b26', metaColor: '#57121b' },
-  { id: 'platinum-sp',   name: 'PLATINUM SP',   sub: 'Metallic Silver Shell',    swatch: '#b3b8c0', metaColor: '#989da6' }
+  { id: 'pocket-black',    name: 'ONYX POCKET',   sub: 'Matte Pebble ABS Shell',   swatch: '#1f2126', metaColor: '#17191d' },
+  { id: 'playdate-yellow', name: 'PLAYDATE GOLD', sub: 'Playful Sunburst Yellow',  swatch: '#f4c724', metaColor: '#dfb114' },
+  { id: 'dmg-gray',        name: 'DMG CLASSIC',   sub: '1989 Warm Gray ABS',       swatch: '#d7d5cc', metaColor: '#cfc9be' },
+  { id: 'atomic-purple',   name: 'ATOMIC PURPLE', sub: 'Translucent Violet + PCB', swatch: '#5e438f', metaColor: '#362459' },
+  { id: 'glacier-clear',   name: 'GLACIER CLEAR', sub: 'Translucent Ice + PCB',    swatch: '#9cb8cc', metaColor: '#6b8599' },
+  { id: 'jungle-clear',    name: 'JUNGLE CLEAR',  sub: 'Translucent Emerald + PCB',swatch: '#277a52', metaColor: '#195437' },
+  { id: 'coral-peach',     name: 'CORAL PEACH',   sub: 'Warm Pastel Coral Shell',  swatch: '#f07c70', metaColor: '#d96459' },
+  { id: 'mint-matcha',     name: 'MINT MATCHA',   sub: 'Soft Pastel Mint Shell',   swatch: '#92d6ba', metaColor: '#72ba9d' },
+  { id: 'indigo-gba',      name: 'INDIGO GBA',    sub: 'Royal Violet Matte ABS',   swatch: '#3e3a88', metaColor: '#2d2a66' },
+  { id: 'teal-gbc',        name: 'TEAL COLOR',    sub: '1998 Turquoise Matte ABS', swatch: '#147f86', metaColor: '#0e6166' },
+  { id: 'berry-red',       name: 'BERRY COLOR',   sub: 'Raspberry Magenta ABS',    swatch: '#b82552', metaColor: '#8c1a3d' },
+  { id: 'spice-orange',    name: 'SPICE ORANGE',  sub: 'Tangerine Matte ABS',      swatch: '#d9621e', metaColor: '#ad4b14' },
+  { id: 'kiwi-lime',       name: 'KIWI LIME',     sub: 'Electric Lime Matte ABS',  swatch: '#79b828', metaColor: '#5c8f1b' },
+  { id: 'famicom-gold',    name: 'FAMICOM 20TH',  sub: 'Burgundy & Brushed Gold',  swatch: '#721b26', metaColor: '#57121b' },
+  { id: 'platinum-sp',     name: 'PLATINUM SP',   sub: 'Metallic Silver Shell',    swatch: '#b3b8c0', metaColor: '#989da6' }
 ];
 
 export const LCD_THEMES = [
-  { id: 'dmg-olive',     name: 'DMG OLIVE',     sub: '1989 Dot-Matrix Green',    swatch: '#9aa876', fg: '#1a2411' },
-  { id: 'pocket-silver', name: 'POCKET FSTN',   sub: 'Crisp Silver Monochrome',  swatch: '#c4ccc6', fg: '#161c19' },
-  { id: 'gb-light',      name: 'GB LIGHT EL',   sub: 'Electroluminescent Mint',  swatch: '#2ef2c4', fg: '#06332a' },
-  { id: 'dmg-bivert',    name: 'BIVERT BLUE',   sub: 'Modded High-Contrast Ice', swatch: '#2e6de0', fg: '#e4f0ff' },
-  { id: 'ips-amber',     name: 'AMBER BACKLIT', sub: 'Warm Backlit Matrix',      swatch: '#1f1203', fg: '#ffb63b' },
-  { id: 'gba-frontlit',  name: 'SP FRONTLIT',   sub: 'Cool AGS-001 Frontlight',  swatch: '#9db5cc', fg: '#132236' },
-  { id: 'virtual-red',   name: 'VIRTUAL RED',   sub: 'Crimson LED Dot-Matrix',   swatch: '#1c0507', fg: '#ff4238' },
-  { id: 'vfd-emerald',   name: 'PHOSPHOR P1',   sub: 'Neon Emerald Matrix',      swatch: '#061a0c', fg: '#44ff7d' },
-  { id: 'sunset-gb',     name: 'SGB SUNSET',    sub: 'Super GB Ochre Palette',   swatch: '#dea747', fg: '#2b1606' },
-  { id: 'paper-mono',    name: 'E-INK PAPER',   sub: 'Daylight Matte Paper LCD', swatch: '#eeeae0', fg: '#1d1c19' },
-  { id: 'cyber-violet',  name: 'ATOMIC NEON',   sub: 'Ultraviolet Backlit IPS',  swatch: '#140a24', fg: '#d678ff' },
-  { id: 'midnight-oled', name: 'MIDNIGHT OLED', sub: 'Pitch-Black Crisp Ivory',  swatch: '#0a0c10', fg: '#e8edf5' }
+  { id: 'dmg-olive',      name: 'DMG OLIVE',     sub: '1989 Dot-Matrix Green',    swatch: '#9aa876', fg: '#1a2411' },
+  { id: 'playdate-crisp', name: 'PLAYDATE 1-BIT',sub: 'Sharp Memory Reflective',  swatch: '#cfd4d1', fg: '#1e2024' },
+  { id: 'pocket-silver',  name: 'POCKET FSTN',   sub: 'Crisp Silver Monochrome',  swatch: '#c4ccc6', fg: '#161c19' },
+  { id: 'gb-light',       name: 'GB LIGHT EL',   sub: 'Electroluminescent Mint',  swatch: '#2ef2c4', fg: '#06332a' },
+  { id: 'dmg-bivert',     name: 'BIVERT BLUE',   sub: 'Modded High-Contrast Ice', swatch: '#2e6de0', fg: '#e4f0ff' },
+  { id: 'ips-amber',      name: 'AMBER BACKLIT', sub: 'Warm Backlit Matrix',      swatch: '#1f1203', fg: '#ffb63b' },
+  { id: 'gba-frontlit',   name: 'SP FRONTLIT',   sub: 'Cool AGS-001 Frontlight',  swatch: '#9db5cc', fg: '#132236' },
+  { id: 'virtual-red',    name: 'VIRTUAL RED',   sub: 'Crimson LED Dot-Matrix',   swatch: '#1c0507', fg: '#ff4238' },
+  { id: 'vfd-emerald',    name: 'PHOSPHOR P1',   sub: 'Neon Emerald Matrix',      swatch: '#061a0c', fg: '#44ff7d' },
+  { id: 'sunset-gb',      name: 'SGB SUNSET',    sub: 'Super GB Ochre Palette',   swatch: '#dea747', fg: '#2b1606' },
+  { id: 'paper-mono',     name: 'E-INK PAPER',   sub: 'Daylight Matte Paper LCD', swatch: '#eeeae0', fg: '#1d1c19' },
+  { id: 'sakura-pink',    name: 'SAKURA PINK',   sub: 'Pastel Rose Matrix LCD',   swatch: '#f0bccb', fg: '#3b1526' },
+  { id: 'cyber-violet',   name: 'ATOMIC NEON',   sub: 'Ultraviolet Backlit IPS',  swatch: '#140a24', fg: '#d678ff' },
+  { id: 'game-gear',      name: 'GG TURQUOISE',  sub: 'Backlit Teal Handheld',    swatch: '#0b2f36', fg: '#78ffe8' },
+  { id: 'midnight-oled',  name: 'MIDNIGHT OLED', sub: 'Pitch-Black Crisp Ivory',  swatch: '#0a0c10', fg: '#e8edf5' }
 ];
 
 export const REALM_BANKS = [
