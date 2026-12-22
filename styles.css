@@ -713,11 +713,10 @@ html,
 body {
   margin: 0;
   padding: 0;
-  position: fixed;
-  inset: 0;
   width: 100%;
-  height: 100%;
+  height: 100dvh;
   overflow: hidden;
+  overscroll-behavior: none;
   background: var(--body-bot);
   color: var(--silk-main);
   font-family: "SF Mono", "JetBrains Mono", "Fira Code", "Roboto Mono", ui-monospace, Menlo, Consolas, monospace;
@@ -728,10 +727,8 @@ body {
 }
 
 .desk-surface {
-  position: fixed;
-  inset: 0;
   width: 100%;
-  height: 100%;
+  height: 100dvh;
   display: flex;
   align-items: stretch;
   justify-content: stretch;
@@ -740,13 +737,13 @@ body {
 
 /* ============================================================================
    FULL-SCREEN EDGE-TO-EDGE PLAYDATE × GAME BOY CONSOLE CHASSIS
-   Fills 100% of every viewport (Safari, iOS Home Screen PWA, iPad & Desktop)
+   Uses 100dvh in browser tabs and 100vh in @media (display-mode: standalone)
+   to fix iOS WebKit bug #254868 (the ~59px Home Screen bottom chin gap).
    ============================================================================ */
 .handheld {
-  position: fixed;
-  inset: 0;
+  position: relative;
   width: 100%;
-  height: 100%;
+  height: 100dvh;
   max-width: none;
   display: flex;
   flex-direction: column;
@@ -763,9 +760,7 @@ body {
     var(--shell-sheen),
     var(--shell-tint),
     linear-gradient(175deg, var(--body-top) 0%, var(--body-mid) 46%, var(--body-bot) 100%);
-  box-shadow:
-    inset 0 2px 3px var(--edge-hi),
-    inset 0 -8px 18px rgba(0, 0, 0, 0.28);
+  box-shadow: inset 0 2px 3px var(--edge-hi);
   overflow: hidden;
 }
 
@@ -2180,9 +2175,22 @@ body {
 
 /* ============================================================================
    iOS / ANDROID HOME SCREEN STANDALONE PWA POLISH
-   Clears iOS Liquid Glass / Dynamic Island status-bar blur & stretches full-bleed
+   Fixes WebKit bug #254868 (~59px bottom chin gap with black-translucent +
+   viewport-fit=cover) by using 100vh on the root & shell in installed mode
+   while keeping 100dvh in browser tabs, plus clears the Dynamic Island / Home Bar.
    ============================================================================ */
-@media (display-mode: standalone) and (orientation: portrait) {
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html,
+  body,
+  .desk-surface,
+  .handheld {
+    height: 100vh !important;
+    min-height: 100vh !important;
+  }
+}
+
+@media (display-mode: standalone) and (orientation: portrait),
+       (display-mode: fullscreen) and (orientation: portrait) {
   .handheld {
     padding-top: calc(env(safe-area-inset-top, 0px) + 28px);
     padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
