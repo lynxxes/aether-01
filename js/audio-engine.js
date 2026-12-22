@@ -253,23 +253,32 @@ export class AetherStationEngine {
     this.onBackgroundTick = null;
     this.onExternalTransport = null;
 
-    // Master buses
+    // Master buses (per-station buses live on this.activeStage and are aliased here)
     this.envBus = null;
+    this.envFilter = null;
+    this.sfxBus = null;
+    this.sfxFilter = null;
     this.musicBus = null;
+    this.drumBus = null;
+    this.drumFilter = null;
     this.masterFilter = null;
     this.masterComp = null;
     this.sleepFadeGain = null;
     this.transportGain = null;
     this.analyser = null;
     this.uiGain = null;
+    this.tuneFxGain = null;
+    this._activeTuneChirpGain = null;
 
-    // FX buses
+    // FX buses & cached impulse response
+    this.reverbIR = null;
     this.reverbNode = null;
     this.reverbSend = null;
     this.delaySend = null;
     this.wobbleSend = null;
 
-    // Active station & cleanup registry
+    // Active isolated station stage & cleanup registry
+    this.activeStage = null;
     this.currentStation = null;
     this.envNodes = [];
     this.envTimers = [];
@@ -499,41 +508,7 @@ export class AetherStationEngine {
     );
 
     const ctx = this.ctx;
-    // 1. Continuous World Ambience Bus (wind, hearth, rain, surf, city, forest, train)
-    // Routed through its own warm silk LPF so ambience stays rich & present with zero harsh hiss
-    this.envBus = ctx.createGain();
-    this.envBus.gain.value = 1.38;
-    this.envFilter = ctx.createBiquadFilter();
-    this.envFilter.type = 'lowpass';
-    this.envFilter.frequency.value = 3400;
-    this.envFilter.Q.value = 0.6;
-
-    // 2. Discrete World Sound Effects Bus (crackle, owls, horns, anvil, birds, chimes, typing, arcade, etc.)
-    // Bypasses dark station warmth filter so tactile world details cut cleanly alongside music & drums
-    this.sfxBus = ctx.createGain();
-    this.sfxBus.gain.value = 1.48;
-    this.sfxFilter = ctx.createBiquadFilter();
-    this.sfxFilter.type = 'lowpass';
-    this.sfxFilter.frequency.value = 6800;
-    this.sfxFilter.Q.value = 0.65;
-
-    // 3. Handheld Music Bus (instruments, chords, arps, reverb & delay)
-    this.musicBus = ctx.createGain();
-    this.musicBus.gain.value = 0.78;
-
-    // 4. Dedicated Handheld Percussion & Drum Bus (bypasses dark master LPF so snares, hats & kicks punch cleanly)
-    this.drumBus = ctx.createGain();
-    this.drumBus.gain.value = 1.22;
-    this.drumFilter = ctx.createBiquadFilter();
-    this.drumFilter.type = 'lowpass';
-    this.drumFilter.frequency.value = 7400;
-    this.drumFilter.Q.value = 0.7;
-
-    this.masterFilter = ctx.createBiquadFilter();
-    this.masterFilter.type = 'lowpass';
-    this.masterFilter.frequency.value = filterPercentToHz(68);
-    this.masterFilter.Q.value = 0.65;
-
+    // Global output mastering chain (persists across station changes)
     this.masterComp = ctx.createDynamicsCompressor();
     this.masterComp.threshold.value = -13;
     this.masterComp.knee.value = 16;
@@ -555,47 +530,95 @@ export class AetherStationEngine {
     this.uiGain.gain.value = 0.29;
     this.uiGain.connect(ctx.destination);
 
-    this.envBus.connect(this.envFilter);
-    this.envFilter.connect(this.masterComp);
-    this.sfxBus.connect(this.sfxFilter);
-    this.sfxFilter.connect(this.masterComp);
-    this.musicBus.connect(this.masterFilter);
-    this.masterFilter.connect(this.masterComp);
-    this.drumBus.connect(this.drumFilter);
-    this.drumFilter.connect(this.masterComp);
+    // Dedicated bus for Game Boy sound-chip station-tuning SFX (respects Play/Pause & compressor)
+    this.tuneFxGain = ctx.createGain();
+    this.tuneFxGain.gain.value = 0.72;
+    this.tuneFxGain.connect(this.masterComp);
+
     this.masterComp.connect(this.sleepFadeGain);
     this.sleepFadeGain.connect(this.transportGain);
     this.transportGain.connect(this.analyser);
     this.analyser.connect(ctx.destination);
 
-    this._setupFX();
-    this.isInitialized = true;
+    // Pre-generate algorithmic stereo reverb IR once and reuse across isolated station stages
+    this.reverbIR = generateReverbIR(ctx, this.quality === 'eco' ? 2.4 : 4.2, 3.0);
 
-    if (this.currentStation) {
-      this._activateStationGraph(this.currentStation);
-    }
+    this.isInitialized = true;
+    this._mountStationStage(this.currentStation, false);
     return ctx;
   }
 
-  _setupFX() {
+  _createStationStage(withBloom = false) {
     const ctx = this.ctx;
+    const now = ctx.currentTime;
 
-    // 1. Algorithmic Stereo Convolver Reverb
-    this.reverbSend = ctx.createGain();
-    this.reverbNode = ctx.createConvolver();
-    this.reverbNode.buffer = generateReverbIR(ctx, this.quality === 'eco' ? 2.4 : 4.2, 3.0);
+    const masterGain = ctx.createGain();
+    if (withBloom) {
+      // Hold near-zero during the 42ms Game Boy carrier scan & old-station hush, then bloom cleanly
+      masterGain.gain.setValueAtTime(0.0001, now);
+      masterGain.gain.setValueAtTime(0.0001, now + 0.042);
+      masterGain.gain.linearRampToValueAtTime(1.0, now + 0.175);
+    } else {
+      masterGain.gain.setValueAtTime(1.0, now);
+    }
+    masterGain.connect(this.masterComp);
+
+    // 1. Continuous World Ambience Bus (wind, hearth, rain, surf, city, forest, train)
+    const envBus = ctx.createGain();
+    envBus.gain.value = 1.38;
+    const envFilter = ctx.createBiquadFilter();
+    envFilter.type = 'lowpass';
+    envFilter.frequency.value = 3400;
+    envFilter.Q.value = 0.6;
+    envBus.connect(envFilter);
+    envFilter.connect(masterGain);
+
+    // 2. Discrete World Sound Effects Bus (crackle, owls, horns, anvil, birds, chimes, typing, etc.)
+    const sfxBus = ctx.createGain();
+    sfxBus.gain.value = 1.48;
+    const sfxFilter = ctx.createBiquadFilter();
+    sfxFilter.type = 'lowpass';
+    sfxFilter.frequency.value = 6800;
+    sfxFilter.Q.value = 0.65;
+    sfxBus.connect(sfxFilter);
+    sfxFilter.connect(masterGain);
+
+    // 3. Handheld Music Bus (instruments, chords, arps, reverb & delay)
+    const musicBus = ctx.createGain();
+    musicBus.gain.value = 0.78;
+    const masterFilter = ctx.createBiquadFilter();
+    masterFilter.type = 'lowpass';
+    masterFilter.frequency.value = filterPercentToHz(68);
+    masterFilter.Q.value = 0.65;
+    musicBus.connect(masterFilter);
+    masterFilter.connect(masterGain);
+
+    // 4. Dedicated Handheld Percussion & Drum Bus (bypasses dark master LPF)
+    const drumBus = ctx.createGain();
+    drumBus.gain.value = 1.22;
+    const drumFilter = ctx.createBiquadFilter();
+    drumFilter.type = 'lowpass';
+    drumFilter.frequency.value = 7400;
+    drumFilter.Q.value = 0.7;
+    drumBus.connect(drumFilter);
+    drumFilter.connect(masterGain);
+
+    // 5. Isolated Stereo Convolver Reverb (reuses pre-generated reverbIR buffer!)
+    const reverbSend = ctx.createGain();
+    const reverbNode = ctx.createConvolver();
+    reverbNode.buffer = this.reverbIR;
     const revLP = ctx.createBiquadFilter();
     revLP.type = 'lowpass';
     revLP.frequency.value = 4000;
     const revWet = ctx.createGain();
     revWet.gain.value = 0.62;
-    this.reverbSend.connect(this.reverbNode);
-    this.reverbNode.connect(revLP);
+    reverbSend.connect(reverbNode);
+    reverbNode.connect(revLP);
     revLP.connect(revWet);
-    revWet.connect(this.musicBus);
+    revWet.connect(musicBus);
 
-    // 2. Stereo Cross-Delay
-    this.delaySend = ctx.createGain();
+    // 6. Isolated Stereo Cross-Delay
+    const delaySend = ctx.createGain();
     const dL = ctx.createDelay(1.2);
     const dR = ctx.createDelay(1.2);
     dL.delayTime.value = 0.375;
@@ -613,8 +636,8 @@ export class AetherStationEngine {
     pR.pan.value = 0.55;
     const dOut = ctx.createGain();
     dOut.gain.value = 0.44;
-    this.delaySend.connect(dL);
-    this.delaySend.connect(dR);
+    delaySend.connect(dL);
+    delaySend.connect(dR);
     dL.connect(dLP);
     dR.connect(dLP);
     dLP.connect(fbL);
@@ -625,11 +648,11 @@ export class AetherStationEngine {
     dR.connect(pR);
     pL.connect(dOut);
     pR.connect(dOut);
-    dOut.connect(this.musicBus);
-    dOut.connect(this.reverbSend);
+    dOut.connect(musicBus);
+    dOut.connect(reverbSend);
 
-    // 3. Tape / Lo-Fi Wobble Bus
-    this.wobbleSend = ctx.createGain();
+    // 7. Isolated Tape / Lo-Fi Wobble Bus
+    const wobbleSend = ctx.createGain();
     const wd = ctx.createDelay(0.08);
     wd.delayTime.value = 0.015;
     const wlfo = ctx.createOscillator();
@@ -643,22 +666,198 @@ export class AetherStationEngine {
     const wTone = ctx.createBiquadFilter();
     wTone.type = 'lowpass';
     wTone.frequency.value = 2400;
-    this.wobbleSend.connect(wd);
+    wobbleSend.connect(wd);
     wd.connect(wTone);
-    wTone.connect(this.musicBus);
-    wTone.connect(this.reverbSend);
+    wTone.connect(musicBus);
+    wTone.connect(reverbSend);
+
+    const stage = {
+      masterGain,
+      envBus,
+      envFilter,
+      sfxBus,
+      sfxFilter,
+      musicBus,
+      masterFilter,
+      drumBus,
+      drumFilter,
+      reverbSend,
+      reverbNode,
+      delaySend,
+      wobbleSend,
+      envNodes: [],
+      envTimers: [],
+      fxSources: [wlfo],
+      cleanupNodes: [masterGain, fbL, fbR, dL, dR, dLP, reverbNode, wd, wDepth]
+    };
+
+    // Alias active stage buses so all synths, drums & SFX route automatically to the active stage
+    this.activeStage = stage;
+    this.envBus = stage.envBus;
+    this.envFilter = stage.envFilter;
+    this.sfxBus = stage.sfxBus;
+    this.sfxFilter = stage.sfxFilter;
+    this.musicBus = stage.musicBus;
+    this.masterFilter = stage.masterFilter;
+    this.drumBus = stage.drumBus;
+    this.drumFilter = stage.drumFilter;
+    this.reverbSend = stage.reverbSend;
+    this.reverbNode = stage.reverbNode;
+    this.delaySend = stage.delaySend;
+    this.wobbleSend = stage.wobbleSend;
+    this.envNodes = stage.envNodes;
+    this.envTimers = stage.envTimers;
+    return stage;
+  }
+
+  _retireStage(stage, fadeSec = 0.055) {
+    if (!stage || !this.ctx) return;
+    // Immediately cancel all pending SFX/world timers belonging to the outgoing station
+    for (const tid of stage.envTimers) {
+      clearTimeout(tid);
+      clearInterval(tid);
+    }
+    stage.envTimers.length = 0;
+
+    const now = this.ctx.currentTime;
+    try {
+      const g = stage.masterGain.gain;
+      g.cancelScheduledValues(now);
+      g.setValueAtTime(Math.max(0.0001, g.value), now);
+      g.linearRampToValueAtTime(0.0001, now + fadeSec);
+    } catch (_) {}
+
+    // Disconnect and stop all sources cleanly right after the fade-out finishes
+    setTimeout(() => {
+      for (const n of stage.envNodes) {
+        try { if (typeof n.stop === 'function') n.stop(); } catch (_) {}
+        try { n.disconnect(); } catch (_) {}
+      }
+      stage.envNodes.length = 0;
+      for (const s of stage.fxSources) {
+        try { if (typeof s.stop === 'function') s.stop(); } catch (_) {}
+        try { s.disconnect(); } catch (_) {}
+      }
+      for (const c of stage.cleanupNodes) {
+        try { c.disconnect(); } catch (_) {}
+      }
+    }, Math.ceil(fadeSec * 1000) + 35);
+  }
+
+  _mountStationStage(station, withBloom = false) {
+    this._createStationStage(withBloom);
+    this._applyStationWarmth(true);
+    if (station) {
+      this._activateStationGraph(station);
+    }
+  }
+
+  // ==========================================================================
+  // GAME BOY DMG-01 SOUND-CHIP FREQUENCY CHANGE SFX (~90ms, KEY-LOCKED!)
+  // Plays an authentic 4-bit LFSR carrier flutter + rapid stepped 12.5% pulse
+  // scan + warm 25% pulse signal-lock ping tuned to the incoming station's key
+  // ==========================================================================
+  _playGameBoyTuneLock(station) {
+    if (!this.isPlaying || !this.ctx || this.ctx.state !== 'running' || !this.tuneFxGain) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    // Duck any previous tune chirp immediately when rapid-surfing across stations
+    if (this._activeTuneChirpGain) {
+      try {
+        const pg = this._activeTuneChirpGain.gain;
+        pg.cancelScheduledValues(now);
+        pg.setValueAtTime(Math.max(0.0001, pg.value), now);
+        pg.linearRampToValueAtTime(0.0001, now + 0.01);
+      } catch (_) {}
+    }
+
+    const chirpGain = ctx.createGain();
+    chirpGain.gain.setValueAtTime(1.0, now);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 2650;
+    lp.Q.value = 0.7;
+    chirpGain.connect(lp);
+    lp.connect(this.tuneFxGain);
+    this._activeTuneChirpGain = chirpGain;
+
+    // Resolve target harmonic frequency from incoming station's musical key (or deterministic chime for pure-FX)
+    const stnNum = station?.num || 1;
+    const rootMidi = station?.music?.key
+      ? (KEY_ROOT_MIDI[station.music.key] || 50)
+      : (48 + ((stnNum * 5) % 12));
+    const targetHz = midiToFreq(rootMidi + 12); // Cozy mid-high lock pitch (~293–587 Hz)
+
+    // 1. DMG-01 CH4 4-bit LFSR-style soft radio-carrier frequency-hop whisper (0 -> 34ms)
+    if (this.buffers.white) {
+      const nSrc = ctx.createBufferSource();
+      nSrc.buffer = this.buffers.white;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(980, now);
+      bp.frequency.exponentialRampToValueAtTime(2150, now + 0.034);
+      bp.Q.value = 2.6;
+      const nEnv = ctx.createGain();
+      nEnv.gain.setValueAtTime(0.0001, now);
+      nEnv.gain.linearRampToValueAtTime(0.14, now + 0.005);
+      nEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.036);
+      nSrc.connect(bp);
+      bp.connect(nEnv);
+      nEnv.connect(chirpGain);
+      nSrc.start(now, (stnNum * 0.37) % 1.5);
+      nSrc.stop(now + 0.042);
+    }
+
+    // 2. DMG-01 CH1 12.5% pulse rapid 3-step hardware register frequency scan (0 -> 39ms)
+    const scanOsc = ctx.createOscillator();
+    if (this.pulse125) scanOsc.setPeriodicWave(this.pulse125);
+    else scanOsc.type = 'square';
+    scanOsc.frequency.setValueAtTime(targetHz * 0.63, now);
+    scanOsc.frequency.setValueAtTime(targetHz * 1.19, now + 0.013);
+    scanOsc.frequency.setValueAtTime(targetHz * 0.89, now + 0.026);
+    const sEnv = ctx.createGain();
+    sEnv.gain.setValueAtTime(0.0001, now);
+    sEnv.gain.linearRampToValueAtTime(0.095, now + 0.004);
+    sEnv.gain.setValueAtTime(0.088, now + 0.034);
+    sEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.044);
+    scanOsc.connect(sEnv);
+    sEnv.connect(chirpGain);
+    scanOsc.start(now);
+    scanOsc.stop(now + 0.048);
+
+    // 3. DMG-01 CH2 25% pulse warm key-locked signal-acquisition blip (39 -> 96ms)
+    const lockOsc = ctx.createOscillator();
+    if (this.pulse25) lockOsc.setPeriodicWave(this.pulse25);
+    else lockOsc.type = 'square';
+    lockOsc.frequency.setValueAtTime(targetHz, now + 0.039);
+    const lEnv = ctx.createGain();
+    lEnv.gain.setValueAtTime(0.0001, now + 0.038);
+    lEnv.gain.linearRampToValueAtTime(0.125, now + 0.043);
+    lEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.098);
+    lockOsc.connect(lEnv);
+    lEnv.connect(chirpGain);
+    lockOsc.start(now + 0.038);
+    lockOsc.stop(now + 0.105);
+
+    // Cleanup wrapper nodes once done
+    setTimeout(() => {
+      try { chirpGain.disconnect(); lp.disconnect(); } catch (_) {}
+      if (this._activeTuneChirpGain === chirpGain) this._activeTuneChirpGain = null;
+    }, 150);
   }
 
   setQuality(q) {
     this.quality = q === 'eco' ? 'eco' : 'studio';
-    if (this.isInitialized && this.reverbNode && this.ctx) {
-      this.reverbNode.buffer = generateReverbIR(this.ctx, this.quality === 'eco' ? 2.4 : 4.2, 3.0);
+    if (this.isInitialized && this.ctx) {
+      this.reverbIR = generateReverbIR(this.ctx, this.quality === 'eco' ? 2.4 : 4.2, 3.0);
+      if (this.reverbNode) this.reverbNode.buffer = this.reverbIR;
     }
   }
 
   setWarmthOffset(offset) {
     this.userWarmthOffset = clamp(offset, -30, 30);
-    this._applyStationWarmth();
+    this._applyStationWarmth(false);
   }
 
   getEffectiveWarmth() {
@@ -666,15 +865,18 @@ export class AetherStationEngine {
     return clamp(base + this.userWarmthOffset, 10, 100);
   }
 
-  _applyStationWarmth() {
+  _applyStationWarmth(immediate = false) {
     if (!this.ctx || !this.masterFilter) return;
     const eff = this.getEffectiveWarmth();
     const now = this.ctx.currentTime;
-    this.masterFilter.frequency.setTargetAtTime(filterPercentToHz(eff), now, 0.08);
-    if (this.envFilter) {
-      // Keep continuous ambience warm and silky (1.8kHz–4.4kHz) while respecting user tone trim
-      const envHz = clamp(2800 + (eff - 68) * 34, 1800, 4400);
-      this.envFilter.frequency.setTargetAtTime(envHz, now, 0.08);
+    const targetHz = filterPercentToHz(eff);
+    const envHz = clamp(2800 + (eff - 68) * 34, 1800, 4400);
+    if (immediate) {
+      this.masterFilter.frequency.setValueAtTime(targetHz, now);
+      if (this.envFilter) this.envFilter.frequency.setValueAtTime(envHz, now);
+    } else {
+      this.masterFilter.frequency.setTargetAtTime(targetHz, now, 0.08);
+      if (this.envFilter) this.envFilter.frequency.setTargetAtTime(envHz, now, 0.08);
     }
   }
 
@@ -735,18 +937,31 @@ export class AetherStationEngine {
   }
 
   // ==========================================================================
-  // LOAD / TUNE STATION (SEAMLESS CROSSFADE + UTC RESYNC)
+  // LOAD / TUNE STATION (INSTANT ZERO-OVERLAP STAGE SWAP + GAME BOY TUNE SFX)
   // ==========================================================================
   tuneStation(station) {
     const changed = !this.currentStation || this.currentStation.num !== station.num;
     this.currentStation = station;
     if (!this.isInitialized) return;
 
-    this._applyStationWarmth();
     if (changed) {
-      this._activateStationGraph(station);
+      const oldStage = this.activeStage;
+      // 1. Cleanly fade & isolate the entire old station (music, drums, reverb, delay, ambience, SFX)
+      this._retireStage(oldStage, this.isPlaying ? 0.055 : 0.01);
+      // 2. Play crisp Game Boy DMG-01 sound-chip frequency-lock chirp into the new station's key
+      if (this.isPlaying) {
+        this._playGameBoyTuneLock(station);
+      }
+      // 3. Immediately mount a fresh isolated stage for the new station with zero bleed
+      this._mountStationStage(station, this.isPlaying);
       this.lastScheduledBar = -1;
       this.lastScheduledBeat = -1;
+      // 4. Kick the UTC-synced music & drum scheduler immediately so the new station starts right away
+      if (this.isPlaying) {
+        this._musicTick();
+      }
+    } else {
+      this._applyStationWarmth(false);
     }
   }
 
@@ -755,12 +970,12 @@ export class AetherStationEngine {
       clearTimeout(tid);
       clearInterval(tid);
     }
-    this.envTimers = [];
+    this.envTimers.length = 0;
     for (const n of this.envNodes) {
       try { if (typeof n.stop === 'function') n.stop(); } catch (_) {}
       try { n.disconnect(); } catch (_) {}
     }
-    this.envNodes = [];
+    this.envNodes.length = 0;
   }
 
   _loopNoise(bufKey, offsetSec = 0) {
@@ -790,18 +1005,15 @@ export class AetherStationEngine {
     const now = ctx.currentTime;
     const hasMusic = Boolean(station.music);
 
-    // Fresh soft fade-in buses for smooth zero-click station switching
-    // Music stations get full presence on ambience beds; pure-FX stations stay balanced without clipping
+    // Stage masterGain handles the silky 42ms -> 175ms station bloom; keep bed gain crisp & clean
     const envTarget = hasMusic ? 1.0 : 0.86;
     const stnGain = ctx.createGain();
-    stnGain.gain.setValueAtTime(0.0001, now);
-    stnGain.gain.linearRampToValueAtTime(envTarget, now + 0.45);
+    stnGain.gain.setValueAtTime(envTarget, now);
     stnGain.connect(this.envBus);
 
-    // Dedicated fade-in bus for discrete world SFX (bypasses dark master LPF via sfxBus)
+    // Dedicated world SFX bus (bypasses dark master LPF via sfxBus)
     const sfxGain = ctx.createGain();
-    sfxGain.gain.setValueAtTime(0.0001, now);
-    sfxGain.gain.linearRampToValueAtTime(1.0, now + 0.35);
+    sfxGain.gain.setValueAtTime(1.0, now);
     sfxGain.connect(this.sfxBus);
 
     this.envNodes.push(stnGain, sfxGain);
